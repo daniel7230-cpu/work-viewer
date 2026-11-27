@@ -1,5 +1,5 @@
 // 회사 PC 대시보드가 틱틱 "보기용" 목록에 올린 자료를 보여 주고, 메모는 "탭메모" 목록으로 보냅니다.
-// 이슈 등록·수정·완료는 issues.js 에 있습니다.
+// 이슈 등록·수정·완료는 issues.js, 회의록 작성은 notes.js 에 있습니다.
 // 자료와 토큰은 이 기기의 브라우저에만 저장합니다. 틱틱에서 읽은 값은 모두 글자로만 화면에 넣습니다.
 const API = 'https://api.ticktick.com/open/v1';
 const VIEW_LIST = '보기용', MEMO_LIST = '탭메모', MEMO_NAME = '📝탭메모';
@@ -16,7 +16,7 @@ let fetched = load('viewer-fetched', '');
 let memos = load('viewer-memos', []);
 let tab = load('viewer-tab', 'equip');
 let byFloor = load('viewer-by-floor', false);
-const filter = {floor: '', state: '', open: true, words: ''};
+const filter = {floor: '', state: '', open: true, words: '', noteType: '', archive: false};
 let busy = false, sending = false, shown = null;
 
 const pad = n => String(n).padStart(2, '0');
@@ -81,10 +81,12 @@ async function refresh(){
     fetched = `${short(today())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
     dropReflected();
     dropReflectedIssues();
+    dropReflectedNotes();
     if (!save('viewer-data', data) || !save('viewer-fetched', fetched)) say('이 기기에 저장하지 못했어요. 인터넷이 없으면 내용이 보이지 않을 수 있어요.');
   } catch (e) {
     if (e.status === 401) { say(''); showSetup(e.message); }
-    else say(data ? `${e.message} 마지막으로 불러온 내용을 보여 줘요.` : e.message);
+    else say(data ? `${e.message} 마지막으로 불러온 내용을 보여 줘요.`
+      : e.status === 404 ? `${e.message} 이슈 등록과 회의록 작성은 지금도 할 수 있어요.` : e.message);
   }
   busy = false; $('refresh').disabled = false; $('refresh').textContent = '새로고침';
   draw();
@@ -95,7 +97,7 @@ async function refresh(){
 let queue = Promise.resolve(), flying = 0;
 function sendAll(){
   flying++;
-  const run = queue.catch(() => {}).then(async () => { await sendMemos(); await sendIssues(); });
+  const run = queue.catch(() => {}).then(async () => { await sendMemos(); await sendIssues(); await sendNotes(); });
   queue = run;
   return run.finally(() => { flying--; });
 }
@@ -216,7 +218,7 @@ function drawSafety(){
     ['확인 상태', s.confirm], ['요청일', s.askedAt], ['확인일', s.confirmedAt], ['확인자', s.confirmer], ['안전팀 의견', s.reply], ['비고', s.note]]))))];
 }
 function drawIssue(){
-  const list = data.issues.filter(i => (!filter.open || i.status !== '완료') && matches(filter.words, i.title, i.vendor, i.floor, i.location, i.owner, i.category, i.action, i.detail));
+  const list = (data ? data.issues : []).filter(i => (!filter.open || i.status !== '완료') && matches(filter.words, i.title, i.vendor, i.floor, i.location, i.owner, i.category, i.action, i.detail));
   const fresh = newOps().filter(op => matches(filter.words, op.fields.title, op.fields.vendor, op.fields.floor, op.fields.location, op.fields.owner, op.fields.detail));
   if (!list.length && !fresh.length) return [el('p', 'empty', '보여 줄 이슈가 없어요.')];
   const columns = (row, f, status, title) => {
@@ -280,28 +282,36 @@ function segment(options, current, run){
   return box;
 }
 function drawBars(){
-  const counts = data ? {equip: data.equips.length, safety: data.safety.length, issue: data.issues.filter(i => i.status !== '완료').length} : {};
-  $('tabs').replaceChildren(...[['equip', '기계설치'], ['safety', '안전'], ['issue', '이슈']].map(([key, name]) => {
-    const b = button(data ? `${name} ${counts[key]}` : name, () => { tab = key; save('viewer-tab', tab); filter.words = ''; draw(); });
+  const counts = data ? {equip: data.equips.length, safety: data.safety.length, issue: data.issues.filter(i => i.status !== '완료').length,
+    ...(data.notes ? {note: data.notes.filter(n => !closedNote(n)).length} : {})} : {};
+  $('tabs').replaceChildren(...[['equip', '기계설치'], ['safety', '안전'], ['issue', '이슈'], ['note', '회의록']].map(([key, name]) => {
+    const b = button(key in counts ? `${name} ${counts[key]}` : name, () => { tab = key; save('viewer-tab', tab); filter.words = ''; draw(); });
     b.setAttribute('aria-pressed', tab === key); return b;
   }));
   const search = el('input'); search.type = 'search'; search.id = 'search'; search.placeholder = '검색'; search.setAttribute('aria-label', '검색'); search.value = filter.words;
   search.oninput = () => { filter.words = search.value.trim(); drawView(); };
-  const bar = !data ? [] : tab === 'equip' ? [
+  const register = button('+ 이슈 등록', () => openIssueForm(null), 'primary');
+  const bar = tab === 'note' ? [...(data && data.notes ? [
+      segment([['전체', ''], ['주간', '주간'], ['안건', '안건'], ['메모', '메모']], filter.noteType, v => { filter.noteType = v; draw(); }),
+      segment([['진행', false], ['보관함', true]], filter.archive, v => { filter.archive = v; draw(); })] : []),
+    search, button('+ 회의록 작성', () => openNoteForm(null), 'primary')]
+    : !data ? (tab === 'issue' ? [search, register] : []) : tab === 'equip' ? [
     segment([['종류별', false], ['층별', true]], byFloor, v => { byFloor = v; save('viewer-by-floor', v); draw(); }),
     pick('층', [...new Set([...data.floors, ...data.equips.map(e => e.floor || '미지정')])], filter.floor, v => { filter.floor = v; draw(); }), search]
     : tab === 'safety' ? [pick('확인 상태', [...new Set(data.safety.map(s => s.confirm))], filter.state, v => { filter.state = v; draw(); }), search]
-    : [segment([['미해결', true], ['완료 포함', false]], filter.open, v => { filter.open = v; draw(); }), search,
-      button('+ 이슈 등록', () => openIssueForm(null), 'primary')];
+    : [segment([['미해결', true], ['완료 포함', false]], filter.open, v => { filter.open = v; draw(); }), search, register];
   $('filters').replaceChildren(...bar);
 }
 function drawView(){
-  $('view').replaceChildren(...(!data ? [el('p', 'empty', '아직 불러온 내용이 없어요. [새로고침]을 눌러 주세요.')]
-    : tab === 'equip' ? drawEquip() : tab === 'safety' ? drawSafety() : drawIssue()));
+  $('view').replaceChildren(...(tab === 'note' ? drawNotes() : tab === 'issue' ? drawIssue()
+    : !data ? [el('p', 'empty', '회사 PC 대시보드에서 [올리기]를 하면 보여요. 이슈 등록과 회의록 작성은 지금도 할 수 있어요.')]
+    : tab === 'equip' ? drawEquip() : drawSafety()));
 }
 function draw(){
   const waiting = memos.filter(m => !m.sent).length, held = ops.filter(op => !op.sent && !op.error).length;
-  $('stamp').textContent = data ? `PC에서 올린 시각 ${data.at.slice(5, 16).replace('-', '/')} · 불러온 시각 ${fetched}${waiting ? ` · 보내기 전 메모 ${waiting}` : ''}${held ? ` · 보내기 전 이슈 ${held}` : ''}` : '';
+  const unsent = notes.filter(n => !n.sent && !n.error).length;
+  $('stamp').textContent = [data ? `PC에서 올린 시각 ${data.at.slice(5, 16).replace('-', '/')} · 불러온 시각 ${fetched}` : 'PC에서 올린 자료 없음',
+    waiting && `보내기 전 메모 ${waiting}`, held && `보내기 전 이슈 ${held}`, unsent && `보내기 전 회의록 ${unsent}`].filter(Boolean).join(' · ');
   drawBars(); drawView();
 }
 
@@ -324,15 +334,15 @@ $('connect').onsubmit = async ev => {
 };
 $('refresh').onclick = refresh;
 $('options').onclick = () => {
-  const waiting = memos.filter(m => !m.sent).length + ops.filter(op => !op.sent).length;
-  $('s-note').textContent = waiting ? `아직 보내지 않은 메모·이슈가 ${waiting}건 있어요. 지우면 사라져요.` : '연결을 끊으면 이 기기에 저장한 토큰과 자료를 지워요. 틱틱과 PC의 내용은 그대로예요.';
+  const waiting = memos.filter(m => !m.sent).length + ops.filter(op => !op.sent).length + notes.filter(n => !n.sent).length + (load('viewer-draft', null) ? 1 : 0);
+  $('s-note').textContent = waiting ? `아직 보내지 않은 메모·이슈·회의록이 ${waiting}건 있어요. 지우면 사라져요.` : '연결을 끊으면 이 기기에 저장한 토큰과 자료를 지워요. 틱틱과 PC의 내용은 그대로예요.';
   $('settings').showModal();
 };
 $('s-close').onclick = () => $('settings').close();
 $('s-clear').onclick = () => {
   if (!confirm('이 기기에 저장한 토큰, 자료, 메모를 지울까요?')) return;
-  for (const key of ['viewer-token', 'viewer-data', 'viewer-fetched', 'viewer-memos', 'viewer-issues']) save(key, null);
-  token = ''; data = null; memos = []; ops = []; fetched = ''; $('settings').close(); showSetup('');
+  for (const key of ['viewer-token', 'viewer-data', 'viewer-fetched', 'viewer-memos', 'viewer-issues', 'viewer-notes', 'viewer-draft']) save(key, null);
+  token = ''; data = null; memos = []; ops = []; notes = []; fetched = ''; $('settings').close(); showSetup('');
 };
 $('d-close').onclick = () => $('detail').close();
 $('d-save').onclick = addMemo;
@@ -341,4 +351,4 @@ $('detail').addEventListener('cancel', ev => { if ($('d-text').value.trim() && !
 $('d-close').onclick = () => { if (!$('d-text').value.trim() || confirm('저장하지 않은 메모가 있어요. 닫을까요?')) $('detail').close(); };
 addEventListener('online', () => sendAll().then(draw).catch(() => draw()));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-// 처음 화면은 issues.js 까지 읽은 뒤에 띄움 (issues.js 끝)
+// 처음 화면은 issues.js, notes.js 까지 읽은 뒤에 띄움 (notes.js 끝)

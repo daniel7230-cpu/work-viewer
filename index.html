@@ -63,6 +63,7 @@ textarea{width:100%;min-height:90px;resize:vertical}
 .form label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--ink2)}
 .form input,.form select,.form textarea{color:var(--ink);font-size:15px;width:100%}
 .form .full{grid-column:1/-1}
+.form textarea.tall{min-height:220px}
 @media (max-width:520px){.form{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #setup{max-width:520px;margin:30px auto;padding:0 16px}
 #setup input{width:100%;margin:6px 0 10px}
@@ -72,7 +73,7 @@ textarea{width:100%;min-height:90px;resize:vertical}
 <body>
 <div id="setup" hidden>
   <h1>업무 보기 연결</h1>
-  <p>회사 PC 대시보드에서 [올리기]로 올린 내용을 보는 앱이에요. 틱틱 API 토큰을 한 번 넣어 주세요.</p>
+  <p>회사 PC 대시보드에서 [올리기]로 올린 내용을 보고, 이슈와 회의록을 적는 앱이에요. 틱틱 API 토큰을 한 번 넣어 주세요.</p>
   <ul class="dim">
     <li>틱틱 웹 → 프로필 → Settings → Account → API Token</li>
     <li>토큰은 이 기기의 브라우저에만 저장하고, 틱틱에 접속할 때만 씁니다.</li>
@@ -136,6 +137,23 @@ textarea{width:100%;min-height:90px;resize:vertical}
   </form>
 </dialog>
 
+<dialog id="note" aria-labelledby="n-head">
+  <h2 id="n-head">회의록 작성</h2>
+  <p id="n-note" class="dim"></p>
+  <form id="noteForm" autocomplete="off">
+    <div class="form">
+      <label>종류<select id="n-type"><option value="weekly">주간회의</option><option value="topic">안건</option><option value="memo">메모</option></select></label>
+      <label>날짜<input id="n-date" type="date"></label>
+      <label>참석<input id="n-attendees" maxlength="300" placeholder="김, 박"></label>
+      <label class="full">제목<input id="n-title" maxlength="150"></label>
+      <label class="full"><span id="n-body-name">회의 내용</span><textarea id="n-body" class="tall" maxlength="18000"></textarea></label>
+      <label class="full" id="n-actions-row">액션 (내가 할 일, 한 줄에 하나. 담당·기한은 "내용 | 담당 | 12/01")<textarea id="n-actions" maxlength="3000"></textarea></label>
+    </div>
+    <p id="n-error" class="bad" role="alert"></p>
+    <div class="acts"><button type="button" id="n-fresh" hidden>새로 쓰기</button><button type="button" id="n-close">닫기</button><button type="submit" class="primary">저장</button></div>
+  </form>
+</dialog>
+
 <dialog id="settings">
   <h2>연결 설정</h2>
   <p id="s-note"></p>
@@ -143,5 +161,6 @@ textarea{width:100%;min-height:90px;resize:vertical}
 </dialog>
 <script src="app.js"></script>
 <script src="issues.js"></script>
+<script src="notes.js"></script>
 </body>
 </html>

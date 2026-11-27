@@ -3,6 +3,9 @@
 const ISSUE_FIELDS = [['vendor', '업체'], ['floor', '층'], ['location', '위치'], ['category', '분류'], ['cause', '원인'], ['owner', '담당'], ['action', '조치']];
 const ISSUE_LINE = /^\s*(상태|업체|층|위치|분류|원인|담당|조치)\s*[:：](.*)$/;
 const PRIORITY = {'긴급': 5, '보통': 0, '낮음': 1};
+const ISSUE_LIST_NAMES = ['이슈', 'issue', 'issues', '이슈관리', '현장이슈'];
+// PC 가 올린 자료가 없을 때 쓰는 대시보드의 처음 목록
+const FIRST_CHOICES = {categories: ['간섭', '안전', '품질', '자재', '도면', '기계'], causes: ['시공사', '발주처', '설계', '타공종', '자재 공급']};
 const EDIT_KEYS = ['title', 'due', 'urgency', 'doing', ...ISSUE_FIELDS.map(f => f[0]), 'detail'];
 const KEY_NAME = {title: '이슈 내용', due: '기한', urgency: '긴급도', doing: '상태', detail: '상세 내용', ...Object.fromEntries(ISSUE_FIELDS)};
 let ops = load('viewer-issues', []);
@@ -84,8 +87,13 @@ function dropReflectedIssues(){
 class Refused extends Error {}
 async function sendOne(op){
   if (op.type === 'new') {
-    if (!data || !data.issueList) throw new Refused('PC 대시보드에 연동한 틱틱 이슈 목록이 없어요.');
-    const body = {projectId: data.issueList, title: op.fields.title, content: compose(op.fields), priority: PRIORITY[op.fields.urgency] || 0,
+    let target = data && data.issueList;
+    if (!target) {   // PC 에서 올린 자료가 없으면 이름으로 찾음
+      const found = ((await tick('GET', '/project')) || []).find(p => !p.closed && ISSUE_LIST_NAMES.includes(word(p.name).toLowerCase()));
+      if (!found) throw new Refused('틱틱에 "이슈" 목록이 없어요.');
+      target = found.id;
+    }
+    const body = {projectId: target, title: op.fields.title, content: compose(op.fields), priority: PRIORITY[op.fields.urgency] || 0,
       ...(op.fields.due ? dueFields(op.fields.due) : {})};
     let made = null;
     if (op.tried) {   // 지난번에 보냈는데 답을 못 받았을 수 있어, 같은 것이 있는지 먼저 확인
@@ -146,7 +154,7 @@ function removeOp(op){
 const opBox = op => {
   const what = op.type === 'edit' ? Object.keys(op.changes).map(k => KEY_NAME[k]).join(', ') : '';
   const box = add(el('div', 'memo' + (op.sent && !op.error ? '' : ' waiting'), `${OP_WORD[op.type]}${what ? ` (${what})` : ''}`), el('small', '', opState(op)));
-  if (!op.sent || op.error) add(box, button('지우기', () => removeOp(op)));
+  if (!op.sent || op.error || op.type === 'new') add(box, button('지우기', () => removeOp(op)));
   return box;
 };
 
@@ -156,18 +164,17 @@ function fillSelect(id, names, value){
   $(id).replaceChildren(new Option('선택 안 함', ''), ...all.map(n => new Option(n, n))); $(id).value = value || '';
 }
 function openIssueForm(issue){
-  if (!data) return;
-  if (!issue && !data.issueList) { alert('PC 대시보드에 연동한 틱틱 이슈 목록이 없어 등록할 수 없어요. PC에서 확인한 뒤 [올리기]를 다시 눌러 주세요.'); return; }
+  const known = data || {issues: [], equips: [], floors: [], ...FIRST_CHOICES};
   const f = issue ? current(issue) : {title: '', due: '', urgency: '보통', doing: false, detail: '', ...Object.fromEntries(ISSUE_FIELDS.map(([k]) => [k, '']))};
   editing = issue ? {task: issue.task, base: f, label: f.title} : null;
   $('i-head').textContent = issue ? '이슈 수정' : '이슈 등록';
   for (const key of ['title', 'vendor', 'floor', 'location', 'owner', 'action', 'detail', 'due']) $('i-' + key).value = f[key] || '';
   $('i-urgency').value = f.urgency; $('i-doing').value = f.doing ? 'doing' : 'open';
-  fillSelect('i-category', data.categories || [], f.category); fillSelect('i-cause', data.causes || [], f.cause);
+  fillSelect('i-category', known.categories || [], f.category); fillSelect('i-cause', known.causes || [], f.cause);
   const options = (id, values) => $(id).replaceChildren(...[...new Set(values.filter(Boolean))].map(v => new Option(v, v)));
-  options('l-vendor', [...data.issues.map(i => i.vendor), ...data.equips.map(e => e.vendor)]);
-  options('l-floor', [...data.floors, ...data.issues.map(i => i.floor)]);
-  options('l-owner', data.issues.map(i => i.owner));
+  options('l-vendor', [...known.issues.map(i => i.vendor), ...known.equips.map(e => e.vendor)]);
+  options('l-floor', [...known.floors, ...known.issues.map(i => i.floor)]);
+  options('l-owner', known.issues.map(i => i.owner));
   $('i-error').textContent = '';
   if ($('detail').open) $('detail').close();
   $('issue').showModal(); if (!issue) $('i-title').focus();
@@ -202,5 +209,3 @@ $('issueForm').onsubmit = submitIssue;
 const closeIssue = () => { if (!dirtyForm() || confirm('저장하지 않은 내용이 있어요. 닫을까요?')) $('issue').close(); };
 $('i-close').onclick = closeIssue;
 $('issue').addEventListener('cancel', ev => { ev.preventDefault(); closeIssue(); });
-
-if (token) { showApp(); refresh(); } else showSetup('');
