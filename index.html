@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.ticktick.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>업무 보기</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#0b1220;--panel:#121c31;--head:#192643;--line:#2a3a5f;--ink:#eef3ff;--ink2:#a8b8d8;--accent:#7fd1ff;--bad:#ff8f9c;--ok:#74e0ad;--warn:#ffcc75}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,"Malgun Gothic",sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+[hidden]{display:none!important}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:40px;padding:6px 14px;border:1px solid var(--line);border-radius:8px;background:var(--head);cursor:pointer}
+button.primary{background:#1d5f86;border-color:var(--accent);font-weight:700}
+button:disabled{opacity:.55;cursor:default}
+input,select,textarea{background:#0d1628;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:40px}
+header{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 14px 8px}
+.top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+h1{font-size:18px;margin:0}
+#stamp{margin:0;color:var(--ink2);font-size:13px;flex:1;min-width:180px}
+#message{margin:6px 0 0;color:var(--warn);font-size:14px}
+nav,.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+nav button[aria-pressed="true"],.seg button[aria-pressed="true"]{background:#1d5f86;border-color:var(--accent);font-weight:700}
+.seg{display:flex;gap:4px}
+.bar input[type=search]{flex:1;min-width:150px}
+main{padding:10px 14px 40px}
+.group{margin:0 0 18px}
+.group h2{font-size:15px;margin:0 0 6px;color:var(--accent)}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{padding:8px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;white-space:nowrap}
+th{background:var(--head);color:var(--ink2);font-weight:600;font-size:12.5px}
+tbody tr{cursor:pointer}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:active,tbody tr:focus-visible{background:#1c2d52}
+td.wide{white-space:normal;min-width:200px;max-width:360px;overflow-wrap:anywhere}
+.bad{color:var(--bad);font-weight:700}
+.ok{color:var(--ok)}
+.dim{color:var(--ink2)}
+.tag{display:inline-block;font-size:11.5px;border:1px solid currentColor;border-radius:4px;padding:0 4px;margin-left:4px}
+tr.slab td{background:#15243d;cursor:default}
+.empty{color:var(--ink2);padding:24px 4px}
+dialog{width:min(640px,calc(100vw - 24px));max-height:calc(100vh - 32px);overflow:auto;background:var(--panel);color:var(--ink);border:1px solid var(--accent);border-radius:12px;padding:16px}
+dialog::backdrop{background:rgba(0,0,0,.65)}
+dialog h2{font-size:17px;margin:0 0 10px;overflow-wrap:anywhere}
+dialog h3{font-size:14px;margin:16px 0 6px;color:var(--accent)}
+dl{display:grid;grid-template-columns:96px minmax(0,1fr);gap:4px 10px;margin:0}
+dt{color:var(--ink2)}
+dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.memo{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:6px;white-space:pre-wrap;overflow-wrap:anywhere}
+.memo small{display:block;color:var(--ink2)}
+.memo.waiting{border-color:var(--warn)}
+textarea{width:100%;min-height:90px;resize:vertical}
+.acts{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+.form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.form label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--ink2)}
+.form input,.form select,.form textarea{color:var(--ink);font-size:15px;width:100%}
+.form .full{grid-column:1/-1}
+@media (max-width:520px){.form{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#setup{max-width:520px;margin:30px auto;padding:0 16px}
+#setup input{width:100%;margin:6px 0 10px}
+#setup li{margin:4px 0}
+</style>
+</head>
+<body>
+<div id="setup" hidden>
+  <h1>업무 보기 연결</h1>
+  <p>회사 PC 대시보드에서 [올리기]로 올린 내용을 보는 앱이에요. 틱틱 API 토큰을 한 번 넣어 주세요.</p>
+  <ul class="dim">
+    <li>틱틱 웹 → 프로필 → Settings → Account → API Token</li>
+    <li>토큰은 이 기기의 브라우저에만 저장하고, 틱틱에 접속할 때만 씁니다.</li>
+  </ul>
+  <form id="connect" autocomplete="off">
+    <label for="token">API 토큰</label>
+    <input id="token" type="password" autocomplete="off" spellcheck="false">
+    <p id="setup-error" class="bad" role="alert"></p>
+    <button class="primary" type="submit">연결</button>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <header>
+    <div class="top">
+      <h1>업무 보기</h1>
+      <p id="stamp"></p>
+      <button type="button" class="primary" id="refresh">새로고침</button>
+      <button type="button" id="options">연결 설정</button>
+    </div>
+    <p id="message" role="status" hidden></p>
+    <nav id="tabs" aria-label="화면"></nav>
+    <div class="bar" id="filters"></div>
+  </header>
+  <main id="view"></main>
+</div>
+
+<dialog id="detail" aria-labelledby="d-title">
+  <h2 id="d-title"></h2>
+  <dl id="d-fields"></dl>
+  <div id="d-history"></div>
+  <div id="d-ops"></div>
+  <div id="d-memo-area">
+    <h3>탭 메모</h3>
+    <div id="d-memos"></div>
+    <textarea id="d-text" maxlength="800" aria-label="메모" placeholder="회의 중 적을 메모 (PC의 비고에 덧붙여요)"></textarea>
+  </div>
+  <div class="acts"><button type="button" id="d-close">닫기</button><button type="button" class="primary" id="d-save">메모 저장</button></div>
+</dialog>
+
+<dialog id="issue" aria-labelledby="i-head">
+  <h2 id="i-head">이슈 등록</h2>
+  <form id="issueForm" autocomplete="off">
+    <div class="form">
+      <label class="full">이슈 내용<input id="i-title" maxlength="200"></label>
+      <label>상태<select id="i-doing"><option value="open">미해결</option><option value="doing">조치중</option></select></label>
+      <label>긴급도<select id="i-urgency"><option>보통</option><option>긴급</option><option>낮음</option></select></label>
+      <label>기한<input id="i-due" type="date"></label>
+      <label>업체<input id="i-vendor" list="l-vendor" maxlength="80"></label>
+      <label>층<input id="i-floor" list="l-floor" maxlength="40"></label>
+      <label>위치<input id="i-location" maxlength="120"></label>
+      <label>분류<select id="i-category"></select></label>
+      <label>원인<select id="i-cause"></select></label>
+      <label>담당<input id="i-owner" list="l-owner" maxlength="60"></label>
+      <label class="full">조치<input id="i-action" maxlength="500"></label>
+      <label class="full">상세 내용<textarea id="i-detail" maxlength="3000"></textarea></label>
+    </div>
+    <datalist id="l-vendor"></datalist><datalist id="l-floor"></datalist><datalist id="l-owner"></datalist>
+    <p id="i-error" class="bad" role="alert"></p>
+    <div class="acts"><button type="button" id="i-close">닫기</button><button type="submit" class="primary">저장</button></div>
+  </form>
+</dialog>
+
+<dialog id="settings">
+  <h2>연결 설정</h2>
+  <p id="s-note"></p>
+  <div class="acts"><button type="button" id="s-clear">연결 끊고 이 기기의 자료 지우기</button><button type="button" id="s-close">닫기</button></div>
+</dialog>
+<script src="app.js"></script>
+<script src="issues.js"></script>
+</body>
+</html>
