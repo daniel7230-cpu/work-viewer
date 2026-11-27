@@ -16,7 +16,7 @@ let fetched = load('viewer-fetched', '');
 let memos = load('viewer-memos', []);
 let tab = load('viewer-tab', 'equip');
 let byFloor = load('viewer-by-floor', false);
-const filter = {floor: '', state: '', open: true, words: '', noteType: '', archive: false};
+const filter = {floor: '', state: '', group: '', open: true, words: '', noteType: '', archive: false};
 let busy = false, sending = false, shown = null;
 
 const pad = n => String(n).padStart(2, '0');
@@ -204,18 +204,21 @@ function drawEquip(){
   }).filter(Boolean);
   return groups.length ? groups : [el('p', 'empty', '보여 줄 장비가 없어요.')];
 }
+// 구분이 생기기 전의 PC 가 올린 자료는 모두 안전
+const safetyGroup = s => s.group || '안전';
+const safetyLabel = s => `${safetyGroup(s)}-${s.no}`;
 function drawSafety(){
-  const list = data.safety.filter(s => (!filter.state || s.confirm === filter.state)
-    && matches(filter.words, s.vendor, s.content, s.owner, s.basis, s.basisDetail, s.reply, s.note));
-  if (!list.length) return [el('p', 'empty', '보여 줄 안전 기록이 없어요.')];
+  const list = data.safety.filter(s => (!filter.state || s.confirm === filter.state) && (!filter.group || safetyGroup(s) === filter.group)
+    && matches(filter.words, safetyLabel(s), s.vendor, s.content, s.owner, s.basis, s.basisDetail, s.reply, s.note));
+  if (!list.length) return [el('p', 'empty', '보여 줄 안전품질 기록이 없어요.')];
   return [table(['번호', '날짜', '협력사', '조치 내용', '담당', '근거', '확인'], list.map(s => openRow(row => {
-    cell(row, s.no); cell(row, short(s.date)); cell(row, s.vendor);
+    cell(row, safetyLabel(s)); cell(row, short(s.date)); cell(row, s.vendor);
     cell(row, add(el('span'), el('span', '', s.content), waitingTag('safety', s.id)), 'wide');
     cell(row, s.owner); cell(row, [s.hasBasis, s.basis].filter(Boolean).join(' · '), 'wide');
     cell(row, s.confirm, s.confirm === '이견 있음' ? 'bad' : s.confirm === '확인 완료' ? 'ok' : '');
-  }, () => openDetail('safety', s.id, `${s.no}번 · ${s.vendor || '협력사 미정'}`, [
-    ['날짜', s.date], ['협력사', s.vendor], ['조치 내용', s.content], ['안전 담당자', s.owner], ['조치 근거', s.hasBasis], ['근거 종류', s.basis], ['근거 내용', s.basisDetail],
-    ['확인 상태', s.confirm], ['요청일', s.askedAt], ['확인일', s.confirmedAt], ['확인자', s.confirmer], ['안전팀 의견', s.reply], ['비고', s.note]]))))];
+  }, () => openDetail('safety', s.id, `${safetyLabel(s)} · ${s.vendor || '협력사 미정'}`, [
+    ['구분', safetyGroup(s)], ['날짜', s.date], ['협력사', s.vendor], ['조치 내용', s.content], ['담당자', s.owner], ['조치 근거', s.hasBasis], ['근거 종류', s.basis], ['근거 내용', s.basisDetail],
+    ['확인 상태', s.confirm], ['요청일', s.askedAt], ['확인일', s.confirmedAt], ['확인자', s.confirmer], ['담당팀 의견', s.reply], ['비고', s.note]]))))];
 }
 function drawIssue(){
   const list = (data ? data.issues : []).filter(i => (!filter.open || i.status !== '완료') && matches(filter.words, i.title, i.vendor, i.floor, i.location, i.owner, i.category, i.action, i.detail));
@@ -284,7 +287,7 @@ function segment(options, current, run){
 function drawBars(){
   const counts = data ? {equip: data.equips.length, safety: data.safety.length, issue: data.issues.filter(i => i.status !== '완료').length,
     ...(data.notes ? {note: data.notes.filter(n => !closedNote(n)).length} : {})} : {};
-  $('tabs').replaceChildren(...[['equip', '기계설치'], ['safety', '안전'], ['issue', '이슈'], ['note', '회의록']].map(([key, name]) => {
+  $('tabs').replaceChildren(...[['equip', '기계설치'], ['safety', '안전품질'], ['issue', '이슈'], ['note', '회의록']].map(([key, name]) => {
     const b = button(key in counts ? `${name} ${counts[key]}` : name, () => { tab = key; save('viewer-tab', tab); filter.words = ''; draw(); });
     b.setAttribute('aria-pressed', tab === key); return b;
   }));
@@ -298,7 +301,8 @@ function drawBars(){
     : !data ? (tab === 'issue' ? [search, register] : []) : tab === 'equip' ? [
     segment([['종류별', false], ['층별', true]], byFloor, v => { byFloor = v; save('viewer-by-floor', v); draw(); }),
     pick('층', [...new Set([...data.floors, ...data.equips.map(e => e.floor || '미지정')])], filter.floor, v => { filter.floor = v; draw(); }), search]
-    : tab === 'safety' ? [pick('확인 상태', [...new Set(data.safety.map(s => s.confirm))], filter.state, v => { filter.state = v; draw(); }), search]
+    : tab === 'safety' ? [segment([['전체', ''], ['안전', '안전'], ['품질', '품질']], filter.group, v => { filter.group = v; draw(); }),
+      pick('확인 상태', [...new Set(data.safety.map(s => s.confirm))], filter.state, v => { filter.state = v; draw(); }), search]
     : [segment([['미해결', true], ['완료 포함', false]], filter.open, v => { filter.open = v; draw(); }), search, register];
   $('filters').replaceChildren(...bar);
 }
