@@ -1,5 +1,5 @@
-// 태블릿에서 이슈 등록·수정·완료. 틱틱의 이슈 목록에 대시보드와 같은 양식으로 적으면
-// 회사 PC 대시보드가 가져갑니다. 연결이 없으면 이 기기에 두었다가 연결되면 보냅니다.
+// 태블릿에서 이슈 등록·수정·완료. 일정앱의 이슈 목록에 대시보드와 같은 양식으로 적으면
+// PC 대시보드가 가져갑니다. 연결이 없으면 이 기기에 두었다가 연결되면 보냅니다.
 const ISSUE_FIELDS = [['vendor', '업체'], ['floor', '층'], ['location', '위치'], ['category', '분류'], ['cause', '원인'], ['owner', '담당'], ['action', '조치']];
 const ISSUE_LINE = /^\s*(상태|업체|층|위치|분류|원인|담당|조치)\s*[:：](.*)$/;
 const PRIORITY = {'긴급': 5, '보통': 0, '낮음': 1};
@@ -15,7 +15,7 @@ const keepOps = () => save('viewer-issues', ops);
 const oneLine = value => String(value || '').replace(/\s*\n\s*/g, ' ').trim().slice(0, 500);
 const cleanDetail = value => String(value || '').replace(/\r/g, '').split('\n').map(line => line.replace(/\s+$/, ''))
   .map(line => (ISSUE_LINE.test(line) ? '· ' + line.trim() : line)).join('\n').trim().slice(0, 3000);
-// 틱틱 앱에서 고친 글에 붙는 역슬래시를 지움 (파일 경로가 있는 줄은 그대로)
+// 일정앱에서 고친 글에 붙는 역슬래시를 지움 (파일 경로가 있는 줄은 그대로)
 const unescapeMarks = text => String(text || '').replace(/\r\n/g, '\n').split('\n')
   .map(line => (/[A-Za-z]:\\(?!\\)/.test(line) ? line : line.replace(/\\([!-\/:-@\[-`{-~])/g, '$1'))).join('\n');
 
@@ -25,7 +25,7 @@ function compose(f){
   if (f.detail) lines.push('', f.detail);
   return lines.join('\n');
 }
-// 대시보드와 같은 방식으로 틱틱 항목을 읽음
+// 대시보드와 같은 방식으로 일정앱 항목을 읽음
 function readTask(task){
   const f = Object.fromEntries(ISSUE_FIELDS.map(([key]) => [key, ''])), rest = [];
   const names = Object.fromEntries(ISSUE_FIELDS.map(([key, name]) => [name, key]));
@@ -90,7 +90,7 @@ async function sendOne(op){
     let target = data && data.issueList;
     if (!target) {   // PC 에서 올린 자료가 없으면 이름으로 찾음
       const found = ((await tick('GET', '/project')) || []).find(p => !p.closed && ISSUE_LIST_NAMES.includes(word(p.name).toLowerCase()));
-      if (!found) throw new Refused('틱틱에 "이슈" 목록이 없어요.');
+      if (!found) throw new Refused('일정앱에 "이슈" 목록이 없어요.');
       target = found.id;
     }
     const body = {projectId: target, title: op.fields.title, content: compose(op.fields), priority: PRIORITY[op.fields.urgency] || 0,
@@ -102,13 +102,13 @@ async function sendOne(op){
     }
     op.tried = true; keepOps();
     if (!made) made = await tick('POST', '/task', body);
-    if (!made || !made.id) throw new Failed('틱틱에 등록한 결과를 확인하지 못했어요.', 0);
+    if (!made || !made.id) throw new Failed('일정앱에 등록한 결과를 확인하지 못했어요.', 0);
     op.taskId = made.id;
     return;
   }
   const path = `/project/${encodeURIComponent(op.task.project)}/task/${encodeURIComponent(op.task.id)}`;
   const task = await tick('GET', path);
-  if (!task || !task.id || task.deleted) throw new Refused('틱틱에서 삭제된 이슈예요.');
+  if (!task || !task.id || task.deleted) throw new Refused('일정앱에서 삭제된 이슈예요.');
   if (op.type === 'done') {
     if (!task.status) await tick('POST', `${path}/complete`);
     return;
@@ -129,7 +129,7 @@ async function sendIssues(){
     try { await sendOne(op); op.sent = true; op.sentAt = stampNow(); }
     catch (e) {
       if (e instanceof Refused) op.error = e.message;
-      else if (e.status === 404) op.error = '틱틱에서 이슈를 찾지 못했어요.';
+      else if (e.status === 404) op.error = '일정앱에서 이슈를 찾지 못했어요.';
       else throw e;   // 연결 문제: 다음에 다시
     }
     keepOps();

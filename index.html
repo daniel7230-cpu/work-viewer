@@ -73,10 +73,10 @@ textarea{width:100%;min-height:90px;resize:vertical}
 <body>
 <div id="setup" hidden>
   <h1>업무 보기 연결</h1>
-  <p>회사 PC 대시보드에서 [올리기]로 올린 내용을 보고, 이슈와 회의록을 적는 앱이에요. 틱틱 API 토큰을 한 번 넣어 주세요.</p>
+  <p>PC 대시보드에서 [올리기]로 올린 내용을 보고, 안전품질·이슈·회의록을 적는 앱이에요. 일정앱 API 토큰을 한 번 넣어 주세요.</p>
   <ul class="dim">
     <li>틱틱 웹 → 프로필 → Settings → Account → API Token</li>
-    <li>토큰은 이 기기의 브라우저에만 저장하고, 틱틱에 접속할 때만 씁니다.</li>
+    <li>토큰은 이 기기의 브라우저에만 저장하고, 일정앱에 접속할 때만 씁니다.</li>
   </ul>
   <form id="connect" autocomplete="off">
     <label for="token">API 토큰</label>
@@ -112,6 +112,31 @@ textarea{width:100%;min-height:90px;resize:vertical}
     <textarea id="d-text" maxlength="800" aria-label="메모" placeholder="회의 중 적을 메모 (PC의 비고에 덧붙여요)"></textarea>
   </div>
   <div class="acts"><button type="button" id="d-close">닫기</button><button type="button" class="primary" id="d-save">메모 저장</button></div>
+</dialog>
+
+<dialog id="safety" aria-labelledby="f-head">
+  <h2 id="f-head">안전품질 등록</h2>
+  <form id="safetyForm" autocomplete="off">
+    <div class="form">
+      <label>구분<select id="f-group"><option>안전</option><option>품질</option></select></label>
+      <label>날짜<input id="f-date" type="date"></label>
+      <label>협력사<input id="f-vendor" list="fl-vendor" maxlength="80"></label>
+      <label class="full">조치 내용<textarea id="f-content" maxlength="3000"></textarea></label>
+      <label>담당자<input id="f-owner" list="fl-owner" maxlength="80"></label>
+      <label>조치 근거<select id="f-hasBasis"><option>미확인</option><option>있음</option><option>없음</option></select></label>
+      <label>근거 종류<select id="f-basis"></select></label>
+      <label class="full">근거 내용<textarea id="f-basisDetail" maxlength="3000"></textarea></label>
+      <label>확인 상태<select id="f-confirm"><option>미요청</option><option>확인중</option><option>확인 완료</option><option>이견 있음</option></select></label>
+      <label>요청일<input id="f-askedAt" type="date"></label>
+      <label>확인일<input id="f-confirmedAt" type="date"></label>
+      <label>확인자<input id="f-confirmer" list="fl-confirmer" maxlength="80"></label>
+      <label class="full">담당팀 의견<textarea id="f-reply" maxlength="3000"></textarea></label>
+      <label class="full">비고<textarea id="f-note" maxlength="3000"></textarea></label>
+    </div>
+    <datalist id="fl-vendor"></datalist><datalist id="fl-owner"></datalist><datalist id="fl-confirmer"></datalist>
+    <p id="f-error" class="bad" role="alert"></p>
+    <div class="acts"><button type="button" id="f-close">닫기</button><button type="submit" class="primary">저장</button></div>
+  </form>
 </dialog>
 
 <dialog id="issue" aria-labelledby="i-head">
@@ -161,6 +186,7 @@ textarea{width:100%;min-height:90px;resize:vertical}
 </dialog>
 <script src="app.js"></script>
 <script src="issues.js"></script>
+<script src="safety.js"></script>
 <script src="notes.js"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
-// 태블릿에서 회의록 작성과 지난 회의록 보기. 새 회의록은 틱틱 "회의록" 목록에 대시보드와 같은 양식으로 올리면
-// 회사 PC 가 가져갑니다. 작성은 PC 의 [올리기] 없이도 되고, 쓰는 중인 내용은 이 기기에 계속 저장합니다.
+// 태블릿에서 회의록 작성과 지난 회의록 보기. 새 회의록은 일정앱 "회의록" 목록에 대시보드와 같은 양식으로 올리면
+// PC 가 가져갑니다. 작성은 PC 의 [올리기] 없이도 되고, 쓰는 중인 내용은 이 기기에 계속 저장합니다.
 // 지난 회의록은 PC 가 [올리기]로 올린 것을 보여 주며 고치지 않습니다.
 const NOTE_TYPE = {weekly: '주간', topic: '안건', memo: '메모'};
 const NOTE_LISTS_NAMES = ['회의록', '회의'];
@@ -36,7 +36,7 @@ async function sendNotes(){
   const lists = await tick('GET', '/project');
   const list = (lists || []).find(p => !p.closed && NOTE_LISTS_NAMES.includes(word(p.name)));
   for (const n of waiting) {
-    if (!list) { n.error = '틱틱에 "회의록" 목록이 없어요. 틱틱에서 만든 뒤 [다시 보내기]를 눌러 주세요.'; keepNotes(); continue; }
+    if (!list) { n.error = '일정앱에 "회의록" 목록이 없어요. 일정앱에서 만든 뒤 [다시 보내기]를 눌러 주세요.'; keepNotes(); continue; }
     const body = {projectId: list.id, title: noteTitle(n.fields), content: composeNote(n.fields)};
     let made = null;
     if (n.tried) {   // 지난번에 보냈는데 답을 못 받았을 수 있어, 같은 것이 있는지 먼저 확인
@@ -45,7 +45,7 @@ async function sendNotes(){
     }
     n.tried = true; keepNotes();
     if (!made) made = await tick('POST', '/task', body);
-    if (!made || !made.id) throw new Failed('틱틱에 등록한 결과를 확인하지 못했어요.', 0);
+    if (!made || !made.id) throw new Failed('일정앱에 등록한 결과를 확인하지 못했어요.', 0);
     n.sent = true; keepNotes();
   }
 }
@@ -63,7 +63,7 @@ const firstLine = text => readableText(text).split('\n').find(line => line.trim(
 function openPcNote(n){
   const actions = n.actions.map(([text, owner, due, finished]) => `${finished ? '☑' : '☐'} ${text}${owner ? ` · ${owner}` : ''}${due ? ` · ${short(due)}` : ''}`).join('\n');
   openDetail('new', n.id, `[${n.type}] ${n.title}`, [['날짜', n.date], ['참석', n.attendees], ['상태', n.status], ['회의 내용', readableText(n.body)],
-    ['액션', actions], ['변경 이력', readableText(n.history)]], null, [el('p', 'dim', 'PC에서 올린 회의록이에요. 고칠 때는 PC나 틱틱에서 해 주세요.')]);
+    ['액션', actions], ['변경 이력', readableText(n.history)]], null, [el('p', 'dim', 'PC에서 올린 회의록이에요. 고칠 때는 PC나 일정앱에서 해 주세요.')]);
 }
 function drawNotes(){
   const out = [];
@@ -145,7 +145,7 @@ async function submitNote(ev){
   if (!f.date) { $('n-error').textContent = '날짜를 골라 주세요.'; return; }
   if (composeNote(f).length > 20000) { $('n-error').textContent = '내용이 너무 길어요. 두 건으로 나눠 주세요.'; return; }
   if (noteEditing) {
-    if (noteEditing.sent) { $('n-error').textContent = '그 사이 이미 보냈어요. 보낸 회의록은 PC나 틱틱에서 고쳐 주세요.'; return; }
+    if (noteEditing.sent) { $('n-error').textContent = '그 사이 이미 보냈어요. 보낸 회의록은 PC나 일정앱에서 고쳐 주세요.'; return; }
     Object.assign(noteEditing, {fields: f, error: '', tried: false});
   } else notes.push({uid: newId(), fields: f, sent: false, tried: false, error: ''});
   notes = notes.filter((n, i) => !n.sent || i >= notes.length - 30);   // 보낸 것은 최근 30건만 남김
