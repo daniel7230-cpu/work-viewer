@@ -63,6 +63,9 @@ const fromData = i => ({...Object.fromEntries(ISSUE_FIELDS.map(([key]) => [key, 
 const opsFor = i => ops.filter(op => op.type !== 'new' && i.task && op.task.id === i.task.id);
 const current = i => opsFor(i).filter(op => op.type === 'edit' && !op.error).reduce((f, op) => ({...f, ...op.changes}), fromData(i));
 const newOps = () => ops.filter(op => op.type === 'new' && !(op.taskId && data && data.issues.some(i => i.task && i.task.id === op.taskId)));
+// 새로 등록한 이슈에 이어서 고친 것까지 겹쳐 본 모습
+const newEdits = op => ops.filter(o => o.type === 'edit' && op.taskId && o.task.id === op.taskId);
+const currentNew = op => newEdits(op).filter(o => !o.error).reduce((f, o) => ({...f, ...o.changes}), op.fields);
 function opState(op){
   if (op.error) return `보내지 못함: ${op.error}`;
   return op.sent ? '보냄 · PC 반영 전' : '보내기 전 (연결되면 보내요)';
@@ -85,28 +88,41 @@ function dropReflectedIssues(){
 }
 
 class Refused extends Error {}
+async function issueTarget(){
+  if (data && data.issueList) return data.issueList;
+  // PC 에서 올린 자료가 없으면 이름으로 찾음
+  const found = ((await tick('GET', '/project')) || []).find(p => !p.closed && ISSUE_LIST_NAMES.includes(word(p.name).toLowerCase()));
+  if (!found) throw new Refused('일정앱에 "이슈" 목록이 없어요.');
+  return found.id;
+}
 async function sendOne(op){
   if (op.type === 'new') {
-    let target = data && data.issueList;
-    if (!target) {   // PC 에서 올린 자료가 없으면 이름으로 찾음
-      const found = ((await tick('GET', '/project')) || []).find(p => !p.closed && ISSUE_LIST_NAMES.includes(word(p.name).toLowerCase()));
-      if (!found) throw new Refused('일정앱에 "이슈" 목록이 없어요.');
-      target = found.id;
-    }
-    const body = {projectId: target, title: op.fields.title, content: compose(op.fields), priority: PRIORITY[op.fields.urgency] || 0,
-      ...(op.fields.due ? dueFields(op.fields.due) : {})};
+    const target = await issueTarget();
+    const make = () => ({title: op.fields.title, content: compose(op.fields), priority: PRIORITY[op.fields.urgency] || 0,
+      ...(op.fields.due ? dueFields(op.fields.due) : {})});
     let made = null;
     if (op.tried) {   // 지난번에 보냈는데 답을 못 받았을 수 있어, 같은 것이 있는지 먼저 확인
-      const there = await tick('GET', `/project/${encodeURIComponent(body.projectId)}/data`);
-      made = ((there && there.tasks) || []).find(t => t.title === body.title && t.content === body.content);
+      const there = await tick('GET', `/project/${encodeURIComponent(target)}/data`);
+      for (const body of [op.attempt, op.previous, make()].filter(Boolean)) {
+        made = ((there && there.tasks) || []).find(t => t.title === body.title && t.content === body.content);
+        if (made) { op.attempt = body; break; }
+      }
     }
-    op.tried = true; keepOps();
-    if (!made) made = await tick('POST', '/task', body);
+    if (!made) {
+      op.tried = true; op.attempt = make(); keepOps();
+      made = await tick('POST', '/task', {projectId: target, ...op.attempt});
+    }
     if (!made || !made.id) throw new Failed('일정앱에 등록한 결과를 확인하지 못했어요.', 0);
-    op.taskId = made.id;
+    // 보내는 사이(또는 지난번에 보낸 뒤) 고친 내용이 있으면 이어서 반영
+    for (let latest = make(); JSON.stringify(latest) !== JSON.stringify(op.attempt); latest = make()) {
+      op.previous = op.attempt; op.attempt = latest; keepOps();
+      made = {...made, ...(latest.dueDate ? {} : dueFields('')), ...latest, projectId: made.projectId || target};
+      await tick('POST', `/task/${encodeURIComponent(made.id)}`, made);
+    }
+    op.taskId = made.id; op.project = made.projectId || target;
     return;
   }
-  const path = `/project/${encodeURIComponent(op.task.project)}/task/${encodeURIComponent(op.task.id)}`;
+  const path = `/project/${encodeURIComponent(op.task.project || await issueTarget())}/task/${encodeURIComponent(op.task.id)}`;
   const task = await tick('GET', path);
   if (!task || !task.id || task.deleted) throw new Refused('일정앱에서 삭제된 이슈예요.');
   if (op.type === 'done') {
@@ -116,7 +132,7 @@ async function sendOne(op){
   if (task.status) throw new Refused('이미 완료 처리된 이슈예요.');
   const there = readTask(task);
   const clash = Object.keys(op.changes).filter(key => there[key] !== op.base[key] && there[key] !== op.changes[key]);
-  if (clash.length) throw new Refused(`다른 곳에서 먼저 바뀌었어요 (${clash.map(k => KEY_NAME[k]).join(', ')}). 새로고침한 뒤 다시 고쳐 주세요.`);
+  if (clash.length) throw new Refused(`다른 곳에서 먼저 바뀌었어요 (${clash.map(k => KEY_NAME[k]).join(', ')}). [동기화]한 뒤 다시 고쳐 주세요.`);
   const next = {...there, ...op.changes}, body = {...task};
   if ('title' in op.changes) body.title = next.title;
   if (Object.keys(op.changes).some(k => !['title', 'due', 'urgency'].includes(k))) body[task.kind === 'CHECKLIST' ? 'desc' : 'content'] = compose(next);
@@ -154,6 +170,9 @@ function removeOp(op){
 const opBox = op => {
   const what = op.type === 'edit' ? Object.keys(op.changes).map(k => KEY_NAME[k]).join(', ') : '';
   const box = add(el('div', 'memo' + (op.sent && !op.error ? '' : ' waiting'), `${OP_WORD[op.type]}${what ? ` (${what})` : ''}`), el('small', '', opState(op)));
+  // 보내지 못한 수정은 적었던 내용을 보여 줌
+  if (op.type === 'edit' && op.error) add(box, el('small', '', Object.entries(op.changes)
+    .map(([key, value]) => `${KEY_NAME[key]}: ${key === 'doing' ? (value ? '조치중' : '미해결') : value}`).join('\n')));
   if (!op.sent || op.error || op.type === 'new') add(box, button('지우기', () => removeOp(op)));
   return box;
 };
@@ -163,11 +182,11 @@ function fillSelect(id, names, value){
   const all = value && !names.includes(value) ? [...names, value] : names;
   $(id).replaceChildren(new Option('선택 안 함', ''), ...all.map(n => new Option(n, n))); $(id).value = value || '';
 }
-function openIssueForm(issue){
+function openIssueForm(issue, fresh){
   const known = data || {issues: [], equips: [], floors: [], ...FIRST_CHOICES};
-  const f = issue ? current(issue) : {title: '', due: '', urgency: '보통', doing: false, detail: '', ...Object.fromEntries(ISSUE_FIELDS.map(([k]) => [k, '']))};
-  editing = issue ? {task: issue.task, base: f, label: f.title} : null;
-  $('i-head').textContent = issue ? '이슈 수정' : '이슈 등록';
+  const f = fresh ? currentNew(fresh) : issue ? current(issue) : {title: '', due: '', urgency: '보통', doing: false, detail: '', ...Object.fromEntries(ISSUE_FIELDS.map(([k]) => [k, '']))};
+  editing = fresh ? {fresh, base: f, label: f.title} : issue ? {task: issue.task, base: f, label: f.title} : null;
+  $('i-head').textContent = editing ? '이슈 수정' : '이슈 등록';
   for (const key of ['title', 'vendor', 'floor', 'location', 'owner', 'action', 'detail', 'due']) $('i-' + key).value = f[key] || '';
   $('i-urgency').value = f.urgency; $('i-doing').value = f.doing ? 'doing' : 'open';
   fillSelect('i-category', known.categories || [], f.category); fillSelect('i-cause', known.causes || [], f.cause);
@@ -177,7 +196,7 @@ function openIssueForm(issue){
   options('l-owner', known.issues.map(i => i.owner));
   $('i-error').textContent = '';
   if ($('detail').open) $('detail').close();
-  $('issue').showModal(); if (!issue) $('i-title').focus();
+  $('issue').showModal(); if (!editing) $('i-title').focus();
 }
 function readForm(){
   const f = {title: oneLine($('i-title').value).slice(0, 200), due: $('i-due').value, urgency: $('i-urgency').value, doing: $('i-doing').value === 'doing',
@@ -190,11 +209,24 @@ async function submitIssue(ev){
   const f = readForm();
   if (!f.title) { $('i-error').textContent = '이슈 내용을 적어 주세요.'; return; }
   if (!editing) { $('issue').close(); await queueIssue({type: 'new', fields: f, label: f.title}); return; }
+  const op = editing.fresh;
+  if (op && (op.error || !op.sent)) {   // 아직 보내지 않은 새 이슈는 보낼 내용을 바꿈 (보내는 중이었으면 이어서 반영됨)
+    if (op.error) Object.assign(op, {sent: false, tried: false, error: ''});
+    Object.assign(op, {fields: f, label: f.title});
+    $('issue').close();
+    if (!keepOps()) alert('이 기기에 저장하지 못했어요. 내용을 다른 곳에 복사해 두세요.');
+    draw();
+    try { await sendAll(); say(''); }
+    catch (e) { say(`이 기기에 저장했어요. 연결되면 보내요. (${e.message})`); }
+    draw();
+    return;
+  }
   // 바꾼 칸만 보냄
   const changes = Object.fromEntries(EDIT_KEYS.filter(k => f[k] !== readable(editing.base, k)).map(k => [k, f[k]]));
   const base = Object.fromEntries(Object.keys(changes).map(k => [k, editing.base[k]]));
   $('issue').close();
-  if (Object.keys(changes).length) await queueIssue({type: 'edit', task: editing.task, changes, base, label: editing.label});
+  const task = op ? {id: op.taskId, project: op.project || (data && data.issueList) || ''} : editing.task;
+  if (Object.keys(changes).length) await queueIssue({type: 'edit', task, changes, base, label: editing.label});
 }
 // 입력 칸에 넣었다가 다시 읽었을 때의 모양 (손대지 않은 칸이 바뀐 것으로 보이지 않게)
 function readable(f, key){

@@ -17,7 +17,7 @@ let memos = load('viewer-memos', []);
 let tab = load('viewer-tab', 'equip');
 let byFloor = load('viewer-by-floor', false);
 const filter = {floor: '', state: '', group: '', open: true, words: '', noteType: '', archive: false};
-let busy = false, sending = false, shown = null;
+let busy = false, sending = false, shown = null, tried = 0, fixing = null;
 
 const pad = n => String(n).padStart(2, '0');
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -57,7 +57,7 @@ async function decode(tasks){
     groups.get(id).parts.set(n, lines.slice(at + 1).join('').replace(/\s+/g, ''));
   }
   const whole = [...groups.keys()].sort().reverse().find(id => groups.get(id).parts.size === groups.get(id).total);
-  if (!whole) throw new Failed(groups.size ? 'PC에서 올리는 중이거나 일부만 올라왔어요. PC에서 [올리기]를 다시 눌러 주세요.' : 'PC 대시보드에서 [올리기]를 먼저 눌러 주세요.', 404);
+  if (!whole) throw new Failed(groups.size ? 'PC에서 올리는 중이거나 일부만 올라왔어요. 잠시 뒤에 [동기화]를 다시 눌러 주세요.' : 'PC 대시보드에서 [올리기]를 먼저 눌러 주세요.', 404);
   const group = groups.get(whole);
   const packed = Array.from({length: group.total}, (_, i) => group.parts.get(i + 1)).join('');
   const bytes = Uint8Array.from(atob(packed), c => c.charCodeAt(0));
@@ -69,7 +69,7 @@ async function decode(tasks){
 
 async function refresh(){
   if (busy || !token) return;
-  busy = true; $('refresh').disabled = true; $('refresh').textContent = '불러오는 중…'; say('');
+  busy = true; tried = Date.now(); $('refresh').disabled = true; $('refresh').textContent = '동기화 중…'; say('');
   try {
     await sendAll();
     const lists = await tick('GET', '/project');
@@ -83,13 +83,14 @@ async function refresh(){
     dropReflectedSafety();
     dropReflectedIssues();
     dropReflectedNotes();
+    dropReflectedNoteEdits();
     if (!save('viewer-data', data) || !save('viewer-fetched', fetched)) say('이 기기에 저장하지 못했어요. 인터넷이 없으면 내용이 보이지 않을 수 있어요.');
   } catch (e) {
     if (e.status === 401) { say(''); showSetup(e.message); }
     else say(data ? `${e.message} 마지막으로 불러온 내용을 보여 줘요.`
       : e.status === 404 ? `${e.message} 안전품질·이슈 등록과 회의록 작성은 지금도 할 수 있어요.` : e.message);
   }
-  busy = false; $('refresh').disabled = false; $('refresh').textContent = '새로고침';
+  busy = false; $('refresh').disabled = false; $('refresh').textContent = '동기화';
   draw();
 }
 
@@ -98,7 +99,7 @@ async function refresh(){
 let queue = Promise.resolve(), flying = 0;
 function sendAll(){
   flying++;
-  const run = queue.catch(() => {}).then(async () => { await sendMemos(); await sendSafety(); await sendIssues(); await sendNotes(); });
+  const run = queue.catch(() => {}).then(async () => { await sendMemos(); await sendSafety(); await sendIssues(); await sendNotes(); await sendNoteEdits(); });
   queue = run;
   return run.finally(() => { flying--; });
 }
@@ -118,6 +119,7 @@ async function sendMemos(){
     if (!list) list = await tick('POST', '/project', {name: MEMO_NAME, kind: 'TASK'});
     for (const m of memos.filter(x => !x.sent)) {
       // 메모마다 고유 번호를 넣어, 같은 것이 두 번 가도 PC에는 한 번만 붙음
+      m.tried = true; save('viewer-memos', memos);
       await tick('POST', '/task', {projectId: list.id, title: `[메모] ${m.label}`.slice(0, 200),
         content: `#memo ${m.kind} ${m.id} ${m.day} ${m.clock} ${m.uid}\n${m.text}`});
       m.sent = true; save('viewer-memos', memos);
@@ -130,8 +132,11 @@ async function addMemo(){
   const now = new Date(), random = crypto.getRandomValues(new Uint8Array(8));
   const memo = {uid: [...random].map(b => b.toString(16).padStart(2, '0')).join(''), kind: shown.kind, id: shown.id, label: shown.label,
     text, day: today(), clock: `${pad(now.getHours())}:${pad(now.getMinutes())}`, sent: false};
-  memos.push(memo);
-  if (!save('viewer-memos', memos)) { memos.pop(); alert('이 기기에 저장하지 못했어요. 메모를 다른 곳에 복사해 두세요.'); return; }
+  const old = fixing && memos.includes(fixing) && !fixing.sent && !fixing.tried && fixing.kind === shown.kind && fixing.id === shown.id ? fixing : null;
+  const before = old && old.text;
+  if (old) old.text = text; else memos.push(memo);
+  if (!save('viewer-memos', memos)) { if (old) old.text = before; else memos.pop(); alert('이 기기에 저장하지 못했어요. 메모를 다른 곳에 복사해 두세요.'); return; }
+  fixing = null;
   $('d-text').value = ''; drawMemos(); draw();
   try { await sendAll(); say(''); }
   catch (e) { say(`메모는 이 기기에 저장했어요. 연결되면 보내요. (${e.message})`); }
@@ -144,6 +149,7 @@ function drawMemos(){
   $('d-memos').replaceChildren(...list.map(m => {
     const box = el('div', 'memo' + (m.sent ? '' : ' waiting'), m.text);
     add(box, el('small', '', `${short(m.day)} ${m.clock} · ${m.sent ? '보냄 · PC 반영 전' : '보내기 전 (연결되면 보내요)'}`));
+    if (!m.sent && !m.tried) add(box, button('고치기', () => { fixing = m; $('d-text').value = m.text; $('d-text').focus(); }));
     if (!m.sent) add(box, button('지우기', () => { memos = memos.filter(x => x !== m); save('viewer-memos', memos); drawMemos(); draw(); }));
     return box;
   }));
@@ -210,7 +216,7 @@ const safetyGroup = s => s.group || '안전';
 const safetyLabel = s => `${safetyGroup(s)}-${s.no}`;
 function drawIssue(){
   const list = (data ? data.issues : []).filter(i => (!filter.open || i.status !== '완료') && matches(filter.words, i.title, i.vendor, i.floor, i.location, i.owner, i.category, i.action, i.detail));
-  const fresh = newOps().filter(op => matches(filter.words, op.fields.title, op.fields.vendor, op.fields.floor, op.fields.location, op.fields.owner, op.fields.detail));
+  const fresh = newOps().filter(op => { const f = currentNew(op); return matches(filter.words, f.title, f.vendor, f.floor, f.location, f.owner, f.detail); });
   if (!list.length && !fresh.length) return [el('p', 'empty', '보여 줄 이슈가 없어요.')];
   const columns = (row, f, status, title) => {
     cell(row, status, status === '완료' ? 'ok' : ''); cell(row, f.urgency, f.urgency === '긴급' ? 'bad' : '');
@@ -219,9 +225,12 @@ function drawIssue(){
     cell(row, short(f.due), f.due && f.due < today() && status !== '완료' ? 'bad' : '');
     cell(row, f.action, 'wide');
   };
-  const added = fresh.map(op => openRow(row => columns(row, op.fields, op.fields.doing ? '조치중' : '미해결',
-    add(el('span'), el('span', '', op.fields.title), el('span', 'tag' + (op.error ? ' bad' : ''), op.error ? '보내지 못함' : op.sent ? '새 이슈 · PC 반영 전' : '새 이슈 · 보내기 전'))),
-    () => openNewIssue(op)));
+  const added = fresh.map(op => openRow(row => {
+    const f = currentNew(op), last = newEdits(op).pop();
+    columns(row, f, f.doing ? '조치중' : '미해결', add(el('span'), el('span', '', f.title),
+      el('span', 'tag' + (op.error ? ' bad' : ''), op.error ? '보내지 못함' : op.sent ? '새 이슈 · PC 반영 전' : '새 이슈 · 보내기 전'),
+      last ? el('span', 'tag' + (last.error ? ' bad' : ''), last.error ? '수정 보내지 못함' : last.sent ? '수정 보냄' : '수정 보내기 전') : null));
+  }, () => openNewIssue(op)));
   const rows = list.map(i => openRow(row => {
     const mine = opsFor(i), last = mine[mine.length - 1];
     columns(row, i, i.status, add(el('span'), el('span', '', i.title), waitingTag('issue', i.id),
@@ -246,11 +255,13 @@ function openIssueDetail(i){
   openDetail('issue', i.id, i.title, [...issueFields(i, i.status), ['등록일', i.created], ['완료일', i.doneAt]], null, boxes);
 }
 function openNewIssue(op){
-  openDetail('new', op.uid, op.fields.title, issueFields(op.fields, op.fields.doing ? '조치중' : '미해결'), null, [opBox(op)]);
+  const f = currentNew(op), canFix = !op.sent || op.error || op.taskId;
+  openDetail('new', op.uid, f.title, issueFields(f, f.doing ? '조치중' : '미해결'), null,
+    [opBox(op), ...newEdits(op).map(opBox), ...(canFix ? [add(el('div', 'acts'), button('수정', () => openIssueForm(null, op)))] : [])]);
 }
 
 function openDetail(kind, id, label, fields, history, extra){
-  shown = {kind, id, label};
+  shown = {kind, id, label}; fixing = null;
   $('d-ops').replaceChildren(...(extra || []));
   $('d-memo-area').hidden = kind === 'new'; $('d-save').hidden = kind === 'new';
   $('d-title').textContent = label;
@@ -302,7 +313,7 @@ function drawView(){
 }
 function draw(){
   const waiting = memos.filter(m => !m.sent).length, held = ops.filter(op => !op.sent && !op.error).length;
-  const unsent = notes.filter(n => !n.sent && !n.error).length;
+  const unsent = notes.filter(n => (!n.sent || n.next) && !n.error).length + noteOps.filter(op => !op.sent && !op.error).length;
   const records = safetyOps.filter(op => !op.sent && !op.error).length;
   $('stamp').textContent = [data ? `PC에서 올린 시각 ${data.at.slice(5, 16).replace('-', '/')} · 불러온 시각 ${fetched}` : 'PC에서 올린 자료 없음',
     waiting && `보내기 전 메모 ${waiting}`, records && `보내기 전 안전품질 ${records}`, held && `보내기 전 이슈 ${held}`, unsent && `보내기 전 회의록 ${unsent}`].filter(Boolean).join(' · ');
@@ -328,21 +339,29 @@ $('connect').onsubmit = async ev => {
 };
 $('refresh').onclick = refresh;
 $('options').onclick = () => {
-  const waiting = memos.filter(m => !m.sent).length + safetyOps.filter(op => !op.sent).length + ops.filter(op => !op.sent).length + notes.filter(n => !n.sent).length + (load('viewer-draft', null) ? 1 : 0);
+  const waiting = memos.filter(m => !m.sent).length + safetyOps.filter(op => !op.sent).length + ops.filter(op => !op.sent).length + notes.filter(n => !n.sent || n.next).length + noteOps.filter(op => !op.sent).length + Object.keys(editDrafts).length + (load('viewer-draft', null) ? 1 : 0);
   $('s-note').textContent = waiting ? `아직 보내지 않은 메모·안전품질·이슈·회의록이 ${waiting}건 있어요. 지우면 사라져요.` : '연결을 끊으면 이 기기에 저장한 토큰과 자료를 지워요. 일정앱과 PC의 내용은 그대로예요.';
   $('settings').showModal();
 };
 $('s-close').onclick = () => $('settings').close();
 $('s-clear').onclick = () => {
   if (!confirm('이 기기에 저장한 토큰, 자료, 메모를 지울까요?')) return;
-  for (const key of ['viewer-token', 'viewer-data', 'viewer-fetched', 'viewer-memos', 'viewer-safety', 'viewer-issues', 'viewer-notes', 'viewer-draft']) save(key, null);
-  token = ''; data = null; memos = []; safetyOps = []; ops = []; notes = []; fetched = ''; $('settings').close(); showSetup('');
+  for (const key of ['viewer-token', 'viewer-data', 'viewer-fetched', 'viewer-memos', 'viewer-safety', 'viewer-issues', 'viewer-notes', 'viewer-draft', 'viewer-note-edits', 'viewer-edit-drafts']) save(key, null);
+  token = ''; data = null; memos = []; safetyOps = []; ops = []; notes = []; noteOps = []; editDrafts = {}; fetched = ''; $('settings').close(); showSetup('');
 };
 $('d-close').onclick = () => $('detail').close();
 $('d-save').onclick = addMemo;
 // 메모를 적던 중에는 뒤로 가기·Esc 로 닫기 전에 확인
 $('detail').addEventListener('cancel', ev => { if ($('d-text').value.trim() && !confirm('저장하지 않은 메모가 있어요. 닫을까요?')) ev.preventDefault(); });
 $('d-close').onclick = () => { if (!$('d-text').value.trim() || confirm('저장하지 않은 메모가 있어요. 닫을까요?')) $('detail').close(); };
-addEventListener('online', () => sendAll().then(draw).catch(() => draw()));
+// 앱을 열어 두면 5분마다, 다시 볼 때, 연결됐을 때 알아서 맞춤. 무언가 적는 중이면 화면을 건드리지 않음
+const AUTO_MS = 5 * 60 * 1000;
+function autoSync(gap){
+  if (!token || document.hidden || $('app').hidden || document.querySelector('dialog[open]') || document.activeElement?.id === 'search' || Date.now() - tried < gap) return;
+  refresh();
+}
+setInterval(() => autoSync(AUTO_MS), 30000);
+document.addEventListener('visibilitychange', () => autoSync(60000));
+addEventListener('online', () => sendAll().then(draw).catch(() => draw()).then(() => autoSync(60000)));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 // 처음 화면은 issues.js, safety.js, notes.js 까지 읽은 뒤에 띄움 (notes.js 끝)
