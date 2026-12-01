@@ -103,10 +103,12 @@ const textBlock = text => String(text || '').replace(/\r/g, '').split('\n').map(
 const tidyNote = f => ({title: oneLine(f.title).slice(0, 180), date: f.date || '', attendees: oneLine(f.attendees).slice(0, 300), body: textBlock(f.body),
   actions: textBlock(f.actions).split('\n').filter(line => line.trim()).join('\n'), history: textBlock(f.history)});
 const noteChanges = (f, base) => { const a = tidyNote(f), b = tidyNote(base); return NOTE_KEYS.filter(key => a[key] !== b[key]); };
+// 담당·기한을 나누는 기호: | 또는 ₩ (대시보드의 ITEM_SPLIT 과 같은 규칙. 금액의 ₩ 는 나누지 않음)
+const ACTION_SPLIT = /\s*\|\s*|(?<!^)\s*[₩￦](?<!\d{3}[₩￦])(?![)\]}.,\/])(?!(?!\d{1,2}[./-]\d{1,2}(?![\d억만천원,])|\d{4}[-./년]|\d{1,2}월)\d)\s*/;
 // 액션 줄을 보기 좋게
 const shownActions = text => String(text || '').split('\n').filter(line => line.trim()).map(line => {
   const [, mark, rest] = /^\s*(?:[-*•]\s*)?(?:\[([ xXvV✔]?)\])?\s*(.*)$/.exec(line);
-  const [what, owner, due] = rest.split('|').map(part => part.trim());
+  const [what, owner, due] = rest.split(ACTION_SPLIT).map(part => part.trim());
   return `${(mark || '').trim() ? '☑' : '☐'} ${what}${owner ? ` · ${owner}` : ''}${due ? ` · ${/^\d{4}-\d\d-\d\d$/.test(due) ? short(due) : due}` : ''}`;
 }).join('\n');
 const noteOpState = op => (op.error ? `반영 안 됨: ${op.error}` : op.sent ? '보냄 · PC 반영 전' : '보내기 전 (연결되면 보내요)');
