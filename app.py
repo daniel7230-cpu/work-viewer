@@ -423,6 +423,7 @@ def get_state():
             "oldModules": sum(1 for m in all_items(db, "module") if not m.get("deleted")),
             "notes": [n for n in all_items(db, "note_") if not n.get("deleted")],
             "diary": all_items(db, "diary"),
+            "daylogs": sorted(all_items(db, "daylog"), key=lambda x: x["date"], reverse=True),
             "diaryMeta": diary_meta(db),
             "bigTasks": [bt_view(t) for t in all_items(db, "bigtask") if not t.get("deleted")],
             "btTodos": bt_todos(db),
@@ -961,7 +962,7 @@ def todos():
 
 
 # ---- 회의록 액션과 기자재 검사 일정은 원래 자료를 그대로 업무 탭에 보여 줌 (따로 복사해 두지 않음)
-SOURCE_LISTS = {"action": ("local-action", "회의록 액션"), "equip": ("local-equip", "기자재 일정")}
+SOURCE_LISTS = {"action": ("local-action", "회의록 액션"), "equip": ("local-equip", "기자재 일정"), "fu": ("local-fu", "F/U")}
 
 
 def source_row(kind, row_id, title, detail, day, **extra):
@@ -971,15 +972,27 @@ def source_row(kind, row_id, title, detail, day, **extra):
             "source": kind, **extra}
 
 
+MY_NAMES = ("", "나", "본인")   # 담당이 이것이면 내 할 일, 다른 이름이면 확인할 일(F/U)
+
+
 def action_rows(db):
-    """기한이 있는 끝나지 않은 액션. 기록에서 업무 탭에 보이지 않게 한 것은 뺌."""
+    """내 액션은 기한이 있는 것을 한 건씩, 남의 액션은 회의마다 "회의명 - F/U" 한 줄로 묶음."""
     for note in all_items(db, "note_"):
         if note.get("deleted") or note.get("push") is False:
             continue
+        others = []
         for item in note.get("actions") or []:
-            if item.get("due") and not item.get("done"):
+            if str(item.get("owner") or "").strip() not in MY_NAMES:
+                others.append(item)
+            elif item.get("due") and not item.get("done"):
                 yield source_row("action", f"act-{note['id']}-{item['id']}", f"[액션] {item['text']}", note.get("title", ""),
                                  item["due"], noteId=note["id"], itemId=item["id"])
+        left = [i for i in others if not i.get("done")]
+        if left:   # 날짜는 남은 것 중 가장 빠른 기한
+            due = min((i["due"] for i in left if i.get("due")), default=note.get("date") or note.get("created", "")[:10])
+            yield source_row("fu", f"fu-{note['id']}", f"{note.get('title', '')} - F/U", f"{len(left)}건 남음",
+                             due, noteId=note["id"],
+                             items=[{k: i.get(k, "") for k in ("id", "text", "owner", "due", "done")} for i in others])
 
 
 def equip_rows(db, done_since=""):
@@ -1031,7 +1044,7 @@ def dashboard_data():
     return {
         "connected": True, "offline": False, "errors": [],
         "lists": [{"id": list_id, "name": name} for list_id, name in (*TODO_LISTS.values(), *SOURCE_LISTS.values())],
-        "taskLists": [TODO_LISTS["task"][0], SOURCE_LISTS["action"][0]],
+        "taskLists": [TODO_LISTS["task"][0], SOURCE_LISTS["action"][0], SOURCE_LISTS["fu"][0]],
         "eventLists": [TODO_LISTS["event"][0], SOURCE_LISTS["equip"][0]],
         "fuList": "", "equipList": SOURCE_LISTS["equip"][0], "issueList": "", "issueNoteList": "", "meetingList": "", "actionList": "",
         "tasks": [todo_row(i) for i in items if i["kind"] == "task"] + actions,
@@ -3735,6 +3748,11 @@ def parse_item(line, base):
     done = bool(box and box.group(1).strip())
     if box:
         text = text[box.end():]
+    if text.startswith("(완료) "):
+        done, text = True, text[5:]
+    sent = re.match(r"^(.*?)(?:\s+/ 담당 (.*?))?(?:\s+/ 기한 (.*))?$", text)
+    if sent and (sent.group(2) or sent.group(3)):
+        text = " | ".join([sent.group(1), sent.group(2) or "", sent.group(3) or ""])
     parts = [p.strip() for p in ITEM_SPLIT.split(text)]
     text, owner, due = parts[0], parts[1] if len(parts) > 1 else "", " ".join(parts[2:]).strip()
     day = loose_date(due, base)
@@ -3936,8 +3954,14 @@ def paste_note(body):
     rep = parse_note(first or f"{date.today():%m/%d} 회의", "\n".join(rest))
     rep["date"] = rep["date"] or date.today().isoformat()
 
+    mode = body.get("mode")
+    with LOCK, database() as db:
+        same = [n for n in all_items(db, "note_") if (n.get("title"), n.get("date")) == (rep["title"], rep["date"])]
+    if same and mode not in ("replace", "new"):
+        return {"same": same[0]["id"]}
+
     def edit(db, put):
-        note = with_note(new_note(db), rep)
+        note = with_note(same[0] if same and mode == "replace" else new_note(db), rep)
         put("note_", note["id"], note)
         return {"id": note["id"], "type": note["type"]}
 
@@ -5210,7 +5234,7 @@ def delete_fields(body):
 
 # ---------------------------------------------------------------- JSON 백업
 BACKUP_LIMIT = 200_000_000
-BACKUP_NAMES = (("bigtask", "Task"), ("pjtlist", "프로젝트 목록"), ("todo", "할 일·일정"), ("note_", "회의록"), ("diary", "업무일지"), ("equip", "장비"), ("issue", "이슈"),
+BACKUP_NAMES = (("bigtask", "Task"), ("pjtlist", "프로젝트 목록"), ("todo", "할 일·일정"), ("note_", "회의록"), ("daylog", "업무일지"), ("diary", "예전 업무일지"), ("equip", "장비"), ("issue", "이슈"),
                 ("safety", "안전품질"), ("request", "자료 요청"), ("fieldtag", "현장 설치"))
 
 
@@ -5266,8 +5290,22 @@ def restore_json(body):
     return {**result, "before": str(before)}
 
 
+# ---------------------------------------------------------------- 업무일지 (날짜마다 자유롭게 적는 한 칸)
+def save_daylog(body):
+    day = clean_date(body.get("date"))
+    if not day:
+        raise AppError("날짜를 골라 주세요.")
+    text = clean_block(body.get("text"), 20000)
+
+    def edit(db, put):
+        put("daylog", day, {"id": day, "date": day, "text": text} if text.strip() else None)
+
+    change("업무일지 저장" if text.strip() else "업무일지 삭제", edit)
+    return {}
+
+
 # ---------------------------------------------------------------- PC↔태블릿 합치기
-MERGE_KINDS = {"todo": "할 일·일정", "note_": "회의록", "bigtask": "Task", "diary": "업무일지", "request": "자료 요청", "pjtlist": "프로젝트 목록"}
+MERGE_KINDS = {"todo": "할 일·일정", "note_": "회의록", "bigtask": "Task", "diary": "업무일지", "request": "자료 요청", "pjtlist": "프로젝트 목록", "daylog": "업무일지"}
 
 
 def merge_json(body):
@@ -5303,6 +5341,10 @@ def merge_json(body):
                 new = value
             elif kind == "pjtlist":
                 new = {**old, "names": list(dict.fromkeys([*old.get("names", []), *value.get("names", [])]))}
+            elif kind == "daylog":   # 같은 날 양쪽에서 적었으면 두 쪽 줄을 모두 남김
+                mine_lines = old.get("text", "").split("\n")
+                extra = [x for x in value.get("text", "").split("\n") if x.strip() and x not in mine_lines]
+                new = {**old, "text": "\n".join([*mine_lines, *extra])[:20000]}
             elif kind == "todo":
                 new = {**old, **value} if newer else dict(old)
                 if old.get("link"):
@@ -5342,7 +5384,7 @@ POST_ROUTES = {
     "issue": save_issue, "issue-action": issue_action, "issue-meta": issue_meta, "issue-report": issue_report,
     "safety": save_safety, "safety-action": safety_action, "safety-report": safety_report, "loss-rates": save_loss_rates, "loss-report": loss_report,
     "evidence-remove": remove_evidence, "evidence-open": open_evidence, "evidence-pack": pack_evidence,
-    "backup-json": backup_json, "restore-json": restore_json, "merge-json": merge_json,
+    "backup-json": backup_json, "restore-json": restore_json, "merge-json": merge_json, "daylog-save": save_daylog,
     "sync": sync_now, "sync-connect": sync_connect, "sync-disconnect": sync_disconnect,
     "quit": lambda body: {},
 }
