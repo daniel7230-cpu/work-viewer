@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ops Desk</title>
+<title>업무관리</title>
 <style>
   :root{
     color-scheme:dark;
@@ -372,7 +372,13 @@
   :root{--ink:#f8f9ff; --ink2:#e0e5f8; --muted:#b4bddc; --panel:rgba(8,11,28,.88); --line:rgba(180,192,255,.2); --line2:rgba(180,192,255,.42)}
   body{font-size:16px; line-height:1.55}
   h1{font-size:22px}
-  .eyebrow{font-weight:400; font-size:11.5px; letter-spacing:.3em}
+  .eyebrow{font-weight:400; font-size:12px; letter-spacing:.04em}
+  #saying{font-size:12px;line-height:1.35;color:var(--a);max-width:440px}
+  #alarmList{display:grid;gap:12px;margin:12px 0}
+  #alarmList b{display:block;font-size:17px}
+  #alarmList p{margin:4px 0 0;white-space:pre-line;color:var(--ink2)}
+  #alarmList .quote{border-top:1px solid var(--line2);padding-top:12px;font-size:15px}
+  #alForm .times select,#alForm .times input{width:100%}
   .date{font-weight:400; font-size:14px; letter-spacing:.08em; color:var(--ink)}
   .btn{font-size:14px; color:var(--ink)}
   .synced{font-size:13px}
@@ -932,10 +938,10 @@
   :root[data-theme="gray"],:root[data-theme="plain"]{--panel:rgba(25,26,29,.72)!important;--solid:#1a1b1f!important;--field:#0f1012!important;
     --line:rgba(255,255,255,.11)!important;--line2:rgba(255,255,255,.24)!important;--hover:rgba(255,255,255,.07)!important;--ink2:#c6c8ce!important;--muted:#93969e!important}
   :root[data-theme="plain"]{--bg:#0e0f11!important;--panel:#17181b!important}
-  :root[data-theme="arc"]{--bg:#05080f!important;--a:#ffc24d!important;--b:#58c8ff!important;--planet:#58c8ff!important;--ink:#eef6ff!important;--panel:rgba(10,19,34,.9)!important;
+  :root[data-theme="arc"]{--bg:#05080f!important;--ink:#eef6ff!important;--panel:rgba(10,19,34,.9)!important;
     --solid:#0a1322!important;--field:#060b15!important;--line:rgba(90,190,255,.22)!important;--line2:rgba(90,190,255,.45)!important;--hover:rgba(90,190,255,.10)!important}
   :root[data-theme="plain"] .sky,:root[data-theme="arc"] .sky{display:none}
-  :root[data-theme="arc"] body{background:radial-gradient(circle at 50% 45%,transparent 260px,rgba(88,200,255,.10) 262px,transparent 264px,transparent 380px,rgba(88,200,255,.08) 382px,transparent 384px,transparent 520px,rgba(255,194,77,.07) 522px,transparent 524px),radial-gradient(circle at 50% 45%,#0b1a30,#05080f 70%) fixed}
+  :root[data-theme="arc"] body{background:radial-gradient(circle at 50% 45%,transparent 260px,rgba(88,200,255,.10) 262px,transparent 264px,transparent 380px,rgba(88,200,255,.08) 382px,transparent 384px,transparent 520px,color-mix(in srgb,var(--a) 7%,transparent) 522px,transparent 524px),radial-gradient(circle at 50% 45%,#0b1a30,#05080f 70%) fixed}
   :root[data-theme="arc"] .card{box-shadow:inset 0 0 26px rgba(88,200,255,.09)}
 </style>
 <link rel="manifest" href="manifest.json">
@@ -955,7 +961,7 @@
 <div class="app">
   <header>
     <img class="logo" src="icon-192.png" alt="">
-    <div><div class="eyebrow">MISSION CONTROL</div><h1>Ops Desk</h1></div>
+    <div><div id="saying"></div><h1>업무관리</h1></div>
     <span class="spacer"></span>
     <button class="btn" id="openSearch">검색 Ctrl+K</button>
     <button class="btn icon" id="undo" aria-label="되돌리기" disabled>↶</button>
@@ -1196,6 +1202,11 @@
 <div id="printArea"></div>
 <div class="toast" id="toast" role="status"></div>
 
+<dialog id="alarmDlg" aria-label="오늘의 알림">
+  <h3 id="alarmHead">오늘의 알림</h3>
+  <div id="alarmList"></div>
+  <div class="actions"><button class="btn primary" type="button" data-close>확인</button></div>
+</dialog>
 <dialog id="search" aria-label="통합 검색">
   <input type="text" id="query" placeholder="바로가기·할 일·일정·자료·회의록·업무일지 검색" autocomplete="off">
   <div id="results"></div>
@@ -1606,6 +1617,23 @@
     <div class="times"><label>출근<input type="time" id="hrStart"></label><label>퇴근<input type="time" id="hrOff"></label>
       <label>점심 시작<input type="time" id="hrLunch"></label><label>점심 끝<input type="time" id="hrLunchEnd"></label></div>
     <p>바꾸면 바로 반영돼요. 이 기기에만 적용돼요.</p>
+    <h4>알림 (매월·매년)</h4>
+    <div id="alRows"></div>
+    <form id="alForm" autocomplete="off">
+      <div class="times"><label>반복<select id="alEvery"><option value="month">매월</option><option value="year">매년</option></select></label>
+        <label id="alMonthBox">월<input type="number" id="alMonth" min="1" max="12"></label><label>일<input type="number" id="alDay" min="1" max="31"></label></div>
+      <label>주말·공휴일이면<select id="alOff"><option value="next">다음 평일에</option><option value="prev">앞 평일에 (미리)</option><option value="on">그날에 그대로</option></select></label>
+      <label>이름<input type="text" id="alTitle" maxlength="100" placeholder="예: 월급날"></label>
+      <label>나에게 한마디<textarea id="alMessage" rows="2" maxlength="500" placeholder="비워 둬도 돼요"></textarea></label>
+      <div class="actions"><button class="btn" type="button" id="alNew">새로 적기</button><button class="btn primary" id="alSave">알림 저장</button></div>
+    </form>
+    <label class="check"><input type="checkbox" id="alDaily">알림 창에도 오늘의 문구 띄우기</label>
+    <label>알림 시각<input type="time" id="alTime"></label>
+    <label>좌상단 문구 · 서양 철학자 (한 줄에 하나, 날마다 바뀌어요)<textarea id="alQuotes" rows="6" maxlength="20000"></textarea></label>
+    <label>추가 휴일 (한 줄에 하나, 예: 2028-01-26)<textarea id="alHolidays" rows="3" maxlength="5000" placeholder="임시공휴일·회사 휴일. 2028년부터의 공휴일도 여기에 적어요"></textarea></label>
+    <p>2026·2027년 공휴일은 들어 있어요.</p>
+    <div class="actions"><button class="btn" type="button" id="alReset">처음 목록으로</button><button class="btn" type="button" id="alTest">지금 미리 보기</button></div>
+    <p>앱이 켜져 있을 때 정한 시각에 하루 한 번 떠요. 그때 꺼져 있었으면 그날 처음 켤 때 떠요.</p>
     <h4>해야 할 일</h4>
     <label>'곧 마감' 칸에 보여 줄 기간<select id="setSoon"><option value="0">칸을 보이지 않음</option><option value="1">내일까지</option><option value="2">2일 이내</option><option value="3">3일 이내</option><option value="5">5일 이내</option><option value="7">7일 이내</option><option value="14">14일 이내</option></select></label>
     <p>마감일이 지나지 않았고 이 기간 안인 할 일을 미리 보여 줘요. 바꾸면 바로 반영돼요.</p>
@@ -1697,7 +1725,7 @@
 
 <script>
 const SESSION = 'tablet';
-const PAGE_VERSION = 'fbf534322697';
+const PAGE_VERSION = 'dd03a4b6cef0';
 // 이전 프로그램이 켜진 채 새 화면 파일만 읽힌 경우
 const staleText = () => store && store.version !== PAGE_VERSION
   ? '이전 버전 프로그램이 아직 켜져 있어서 저장이 제대로 안 돼요. [설정] → [대시보드 프로그램 종료]를 누른 뒤, 새 폴더의 "대시보드 시작" 파일을 다시 실행하세요.'
@@ -2516,7 +2544,7 @@ function renderEvents(){
   const box = $('events'), top = box.scrollTop, now = nowMin(); box.replaceChildren();
   if (!data?.connected) {
     $('day').replaceChildren(); $('sEvent').textContent = '–';
-    $('nextKey').textContent = 'NEXT'; $('nextTitle').textContent = '다음 일정'; document.title = 'Ops Desk';
+    $('nextKey').textContent = 'NEXT'; $('nextTitle').textContent = '다음 일정'; document.title = '업무관리';
     box.append(emptyRow(disconnectedMessage()));
     return;
   }
@@ -2583,7 +2611,7 @@ function renderEvents(){
   if (left !== null && (left%60 || left < 60)) parts.push(String(left%60), el('small','unit','분'));
   $('sEvent').replaceChildren(...parts);
   $('sEvent').title = live ? '끝날 때까지 남은 시간' : '시작까지 남은 시간';
-  document.title = show ? `${live ? '진행 중' : span(left)+' 후'} · ${show.e.title}` : 'Ops Desk';
+  document.title = show ? `${live ? '진행 중' : span(left)+' 후'} · ${show.e.title}` : '업무관리';
 }
 
 // 날짜 없는 일정은 따로 접어 둠. 하나도 없으면 줄도 없음
@@ -5402,7 +5430,7 @@ $('tmplForm').onsubmit = async ev => {
   if (await act('tmpl-meta', {action: 'save', id: tmplId, title: $('tmplTitle').value, body: $('tmplBody').value}, '회의 틀을 저장했어요.')) { clearTmplForm(); drawTmplRows(); }
 };
 $('setTheme').value = keep('theme', '');
-$('setTheme').onchange = () => { remember('theme', $('setTheme').value); applyTheme($('setTheme').value); };
+$('setTheme').onchange = () => { remember('theme', $('setTheme').value); applyTheme($('setTheme').value); const n = new Date(); paint(n.getHours() + n.getMinutes()/60); };
 $('mailTo').onchange = () => remember('mailTo', $('mailTo').value.trim());
 $('pasteForm').onsubmit = async ev => {
   ev.preventDefault();
@@ -6072,7 +6100,7 @@ const SHOT = {width: 1080, side: 44, maxHeight: 1482,
 function captureBlocks(){
   const blocks = [], today = iso(new Date());
   const add = (style, text, indent = 0) => { for (const line of String(text).split('\n')) blocks.push({style, text: line, indent}); };
-  add('title', 'Ops Desk');
+  add('title', '업무관리');
   add('small', `${label(today)} ${clockText(nowMin())} 저장`);
   const day = s => s ? label(s) : '날짜 없음';
   add('head', '일정');
@@ -6189,7 +6217,7 @@ $('capture').onclick = async () => {
     await loadState(); await load();
     const pages = captureCanvases(), n = new Date(), a = el('a');
     a.href = URL.createObjectURL(makePdf(pages));
-    a.download = `OpsDesk-${iso(n).replaceAll('-', '')}-${pad(n.getHours())}${pad(n.getMinutes())}.pdf`; a.click();
+    a.download = `업무관리-${iso(n).replaceAll('-', '')}-${pad(n.getHours())}${pad(n.getMinutes())}.pdf`; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     toast(`PDF(${pages.length}쪽)를 다운로드 폴더에 저장했어요.`, 6000);
   } catch (e) { toast(`저장하지 못했어요. ${e.message}`, 6000); }
@@ -6386,6 +6414,145 @@ function fillSettings(){
   const hours = applyHours(keep('hours', null));
   for (const [k, id] of Object.entries(HOUR_FIELDS)) $(id).value = hours[k];
   clearTmplForm(); drawTmplRows();
+  clearAlForm(); drawAlRows(); fillAlOptions();
+}
+// ---- 알림과 매일 한마디
+const QUOTES = `사람은 극복되어야 할 그 무엇이다. (니체)
+초인은 대지의 뜻이다. (니체)
+대지에 충실하라. (니체)
+시간이 짧은 것이 아니라 우리가 많이 흘려보내는 것이다. (세네카)
+좋은 사람이 어떤지 따지지만 말고 그런 사람이 되어라. (마르쿠스 아우렐리우스)
+과감히 스스로 알려고 하라. (칸트)
+춤추는 별을 낳으려면 자기 안에 혼돈을 지녀야 한다. (니체)
+성찰하지 않는 삶은 살 가치가 없다. (소크라테스)
+제비 한 마리가 왔다고, 하루가 좋았다고 봄이 된 것은 아니다. (아리스토텔레스)
+어떤 일은 내게 달려 있고, 어떤 일은 그렇지 않다. (에픽테토스)
+건강한 거지가 병든 왕보다 행복하다. (쇼펜하우어)
+삶은 뒤돌아볼 때 이해되지만, 앞을 보며 살아야 한다. (키르케고르)
+인간은 짐승과 초인 사이에 놓인 밧줄, 심연 위에 걸린 밧줄이다. (니체)
+인간이 위대한 것은 그가 목적이 아니라 다리라는 데 있다. (니체)
+낙타에서 사자로, 사자에서 다시 아이로. (니체)
+아이는 순진무구이며 망각이고 새로운 시작이다. (니체)
+어려워서 못 하는 것이 아니라, 해보지 않아서 어려운 것이다. (세네카)
+옳지 않으면 하지 말고, 참이 아니면 말하지 마라. (마르쿠스 아우렐리우스)
+내 행동의 원칙이 모두의 법칙이 되어도 좋은지 물어라. (칸트)
+그대의 몸 안에는 그대의 가장 뛰어난 지혜보다 더 많은 이성이 있다. (니체)
+모든 글 가운데 나는 피로 쓴 것만을 사랑한다. (니체)
+나는 춤출 줄 아는 신만을 믿을 것이다. (니체)
+중요한 것은 그저 사는 것이 아니라 잘 사는 것이다. (소크라테스)
+옳은 일을 하면서 옳은 사람이 된다. (아리스토텔레스)
+사람을 괴롭히는 것은 일 자체가 아니라 그 일에 대한 생각이다. (에픽테토스)
+사람은 자기 시야의 끝을 세상의 끝으로 여긴다. (쇼펜하우어)
+불안은 자유가 느끼는 현기증이다. (키르케고르)
+걷는 법을 배운 뒤로 나는 달린다. (니체)
+그대의 영혼 속에 있는 영웅을 버리지 마라. (니체)
+사람은 가르치면서 배운다. (세네카)
+아침에 일어나기 싫거든, 사람의 일을 하러 일어난다고 생각하라. (마르쿠스 아우렐리우스)
+사람을 수단으로만 대하지 말고 언제나 목적으로도 대하라. (칸트)
+언제까지나 제자로만 남는 것은 스승에게 제대로 보답하는 길이 아니다. (니체)
+창조, 그것이 고통에서 벗어나는 위대한 구원이다. (니체)
+폭풍을 몰고 오는 것은 가장 고요한 말이다. (니체)
+날기를 배우려는 자는 먼저 서고, 걷고, 달리고, 춤추는 법을 배워야 한다. (니체)
+자기 자신을 사랑하는 법을 배워야 한다. (니체)
+나는 모르는 것을 안다고 생각하지 않는다. (소크라테스)
+모든 사람은 타고나기를 알고 싶어 한다. (아리스토텔레스)
+무엇이 되고 싶은지 먼저 정하고, 그에 맞는 일을 하라. (에픽테토스)
+하루하루는 작은 일생이다. (쇼펜하우어)
+무엇보다 걷고 싶은 마음을 잃지 마라. (키르케고르)
+어느 항구로 갈지 모르면 어떤 바람도 순풍이 아니다. (세네카)
+가장 좋은 복수는 상대와 똑같이 되지 않는 것이다. (마르쿠스 아우렐리우스)
+별이 빛나는 하늘과 내 안의 도덕 법칙은 생각할수록 경이롭다. (칸트)
+그것이 삶이었던가? 좋다! 다시 한번! (니체)
+그대 자신이 되어라. (니체)
+모든 기쁨은 영원을 원한다. (니체)`;
+// 관공서 공휴일 (우주항공청 2027 월력요항, 2026년은 달력 자료). 그 밖의 해와 임시공휴일은 설정에서 더함
+const HOLIDAYS = `2026-01-01 2026-02-16 2026-02-17 2026-02-18 2026-03-01 2026-03-02 2026-05-01 2026-05-05 2026-05-24 2026-05-25 2026-06-03 2026-06-06 2026-07-17 2026-08-15 2026-08-17 2026-09-24 2026-09-25 2026-09-26 2026-10-03 2026-10-05 2026-10-09 2026-12-25
+2027-01-01 2027-02-06 2027-02-07 2027-02-08 2027-02-09 2027-03-01 2027-05-01 2027-05-03 2027-05-05 2027-05-13 2027-06-06 2027-07-17 2027-07-19 2027-08-15 2027-08-16 2027-09-14 2027-09-15 2027-09-16 2027-10-03 2027-10-04 2027-10-09 2027-10-11 2027-12-25 2027-12-27`.split(/\s+/);
+const alarmInfo = () => store?.alarm || {items: [], daily: true, quotes: null, time: '08:00'};
+const alWhen = x => (x.every === 'year' ? `${x.month}/${x.day}` : `${x.day}일`) + ({next: ' · 휴일이면 다음 평일', prev: ' · 휴일이면 앞 평일'}[x.off] || '');
+function isOffDay(d){
+  const day = iso(d);
+  return d.getDay() === 0 || d.getDay() === 6 || HOLIDAYS.includes(day) || (alarmInfo().holidays || '').split(/[\s,]+/).includes(day);
+}
+// 그 달의 날짜(없는 날은 말일)를 휴일 설정에 맞춰 옮긴 실제 알림일
+function alarmDate(x, year, month){
+  let d = new Date(year, month, Math.min(x.day, new Date(year, month + 1, 0).getDate()));
+  const step = x.off === 'next' ? 1 : x.off === 'prev' ? -1 : 0;
+  for (let i = 0; step && i < 31 && isOffDay(d); i++) d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + step);
+  return d;
+}
+// 달·해를 넘어 옮겨지는 것까지 보려고 앞뒤 것도 계산
+function alarmsOn(d){
+  const day = iso(d), y = d.getFullYear();
+  return alarmInfo().items.filter(x => [-1, 0, 1].some(n => iso(x.every === 'year' ? alarmDate(x, y + n, x.month - 1) : alarmDate(x, y, d.getMonth() + n)) === day));
+}
+function quoteOn(d){
+  const lines = (alarmInfo().quotes ?? QUOTES).split('\n').map(s => s.trim()).filter(Boolean);
+  return lines[Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000) % lines.length] || '';
+}
+function showAlarm(){
+  const now = new Date(), info = alarmInfo();
+  const rows = alarmsOn(now).map(x => { const box = el('div'); box.append(el('b','', `🎉 ${x.title}`)); if (x.message) box.append(el('p','', x.message)); return box; });
+  const quote = info.daily ? quoteOn(now) : '';
+  $('alarmHead').textContent = greeting();
+  if (quote) rows.push(el('div','quote', quote));
+  if (!rows.length) return false;
+  $('alarmList').replaceChildren(...rows);
+  if (!$('alarmDlg').open) $('alarmDlg').showModal();
+  return true;
+}
+// 하루 한 번. 다른 창을 쓰는 중이면 닫은 뒤에
+function checkAlarm(){
+  if (!store || document.querySelector('dialog[open]')) return;
+  const today = iso(new Date());
+  if (keep('alarmShown', '') === today || nowMin() < minutesOf(alarmInfo().time)) return;
+  if (showAlarm()) remember('alarmShown', today);
+}
+let alId = '';   // 고치는 중인 알림
+const syncAlEvery = () => { $('alMonthBox').hidden = $('alEvery').value !== 'year'; };
+$('alEvery').onchange = () => { syncAlEvery(); if (!alId) $('alOff').value = $('alEvery').value === 'year' ? 'on' : 'next'; };
+function clearAlForm(){ alId = ''; $('alEvery').value = 'month'; $('alOff').value = 'next'; for (const id of ['alMonth','alDay','alTitle','alMessage']) $(id).value = ''; $('alSave').textContent = '알림 저장'; syncAlEvery(); }
+function drawAlRows(){
+  const items = [...alarmInfo().items].sort((a, b) => a.month - b.month || a.day - b.day);
+  const row = x => {
+    const open = button('bttag grow', x.title, () => {
+      alId = x.id; $('alEvery').value = x.every; $('alMonth').value = x.month || ''; $('alDay').value = x.day; $('alOff').value = x.off || 'on';
+      $('alTitle').value = x.title; $('alMessage').value = x.message; $('alSave').textContent = '고친 내용 저장'; syncAlEvery();
+    });
+    return btLine(open, alWhen(x), async () => {
+      if (confirm(`'${x.title}' 알림을 삭제할까요?\nCtrl+Z로 되돌릴 수 있어요.`) && await act('alarm-meta', {action: 'delete', id: x.id})) { clearAlForm(); drawAlRows(); }
+    }, x.title);
+  };
+  $('alRows').replaceChildren(...[['month','매월'], ['year','매년']].flatMap(([every, name]) => {
+    const list = items.filter(x => x.every === every);
+    return list.length ? [el('div','group', name), ...list.map(row)] : [];
+  }));
+}
+function fillAlOptions(){
+  const info = alarmInfo();
+  $('alDaily').checked = info.daily; $('alTime').value = info.time; $('alQuotes').value = info.quotes ?? QUOTES; $('alHolidays').value = info.holidays || '';
+}
+const saveAlOptions = () => act('alarm-meta', {action: 'options', daily: $('alDaily').checked, time: $('alTime').value,
+  quotes: $('alQuotes').value.trim() && $('alQuotes').value !== QUOTES ? $('alQuotes').value : null,
+  holidays: $('alHolidays').value});
+for (const id of ['alDaily','alTime','alQuotes','alHolidays']) $(id).onchange = saveAlOptions;
+$('alReset').onclick = async () => { $('alQuotes').value = QUOTES; if (await saveAlOptions()) toast('처음 목록으로 바꿨어요.'); };
+$('alTest').onclick = () => { if (!showAlarm()) toast('오늘 띄울 알림이 없어요.'); };
+$('alNew').onclick = () => { clearAlForm(); $('alTitle').focus(); };
+$('alForm').onsubmit = async ev => {
+  ev.preventDefault();
+  if (await act('alarm-meta', {action: 'save', id: alId, every: $('alEvery').value, month: $('alMonth').value, day: $('alDay').value,
+    off: $('alOff').value, title: $('alTitle').value, message: $('alMessage').value}, '알림을 저장했어요.')) { clearAlForm(); drawAlRows(); }
+};
+// 머리글 인사: 근무시간에 맞춰 바뀜
+function greeting(){
+  const now = nowMin();
+  if (now < 5*60 || now >= 22*60) return '편안한 밤 되세요';
+  if (now >= LUNCH.s && now < LUNCH.f) return '점심 맛있게 드세요';
+  if (now >= OFFWORK) return '오늘도 수고했어요';
+  if (now >= OFFWORK - 60) return '마무리까지 힘내요';
+  if (now >= LUNCH.f) return '오후도 힘내요';
+  return '좋은 아침이에요';
 }
 // 이슈 분류·원인 주체, 안전품질 근거 종류 목록
 function drawIssueMeta(){
@@ -6574,6 +6741,9 @@ const sky = [
 ];
 sky.push([24, ...sky[0].slice(1)]);
 const rgb = hex => [1,3,5].map(i => parseInt(hex.slice(i, i+2), 16));
+// 아크 HUD 전용 색: 같은 시각표, 주황·금색·하늘색 계열 [포인트A, 포인트B]
+const ARC_SKY = [['#7fc4ff','#ffc24d'], ['#ff9d6b','#6fb8ff'], ['#ffd65c','#58c8ff'], ['#63e2ff','#ffc24d'], ['#ffc24d','#58c8ff'], ['#ff7d47','#ffd06a'], ['#ffa63d','#58c8ff']];
+ARC_SKY.push(ARC_SKY[0]);
 function paint(hour){
   const i = sky.findIndex((k, n) => hour >= k[0] && hour < sky[n+1]?.[0]);
   const from = sky[i], to = sky[i+1];
@@ -6583,6 +6753,9 @@ function paint(hour){
     v.length === 4 ? `rgba(${v.slice(0,3).map(Math.round)},${v[3].toFixed(3)})` : `rgb(${v.map(Math.round)})`);
   ['--bg','--a','--b','--planet'].forEach((name, n) => set(name, mix(rgb(from[n+2]), rgb(to[n+2]))));
   ['--neb1','--neb2','--neb3'].forEach((name, n) => set(name, mix(from[n+6], to[n+6])));
+  if (document.documentElement.dataset.theme !== 'arc') return;
+  const [a, b] = [0, 1].map(n => mix(rgb(ARC_SKY[i][n]), rgb(ARC_SKY[i+1][n])));
+  set('--a', a); set('--b', b); set('--planet', b);
 }
 
 // 별 하늘: 크기와 색이 조금씩 다른 별, 천천히 반짝임
@@ -6618,6 +6791,9 @@ function tick(){
   $('date').textContent = `${n.getFullYear()}.${pad(n.getMonth()+1)}.${pad(n.getDate())} (${week[n.getDay()]})`;
   paint(n.getHours() + n.getMinutes()/60);
   renderLunch();
+  const saying = quoteOn(n);
+  if ($('saying').textContent !== saying) $('saying').textContent = saying;
+  checkAlarm();
   const stamp = today + clockText(nowMin());
   if (shownDay && shownDay !== stamp && !dragging && !stopped) {
     renderEvents();

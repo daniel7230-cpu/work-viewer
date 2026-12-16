@@ -1,6 +1,6 @@
 {
-  "name": "Ops Desk",
-  "short_name": "Ops Desk",
+  "name": "업무관리",
+  "short_name": "업무관리",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",

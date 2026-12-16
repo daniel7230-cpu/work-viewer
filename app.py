@@ -442,6 +442,7 @@ def get_state():
             "btTodos": bt_todos(db),
             "pjtList": pjt_names(db),
             "noteTmpl": note_templates(db),
+            "alarm": alarm_data(db),
         }
 
 
@@ -1234,6 +1235,63 @@ def pjt_meta(body):
         put("pjtlist", "main", {"names": names})
 
     change("프로젝트 목록 수정", edit)
+    return {}
+
+
+# 알림: 매월·매년 정한 날과 매일 한마디. 정한 시각이 지나면 화면에서 하루 한 번 띄움
+ALARM_LIMIT = 100
+
+
+def alarm_data(db):
+    item = read_item(db, "alarm", "main") or {}
+    return {"items": list(item.get("items") or []), "daily": bool(item.get("daily", True)),
+            "quotes": item.get("quotes"), "time": item.get("time") or "08:00",
+            "holidays": item.get("holidays") or ""}
+
+
+def alarm_meta(body):
+    action, item_id = body.get("action"), str(body.get("id") or "")
+    if action not in ("save", "delete", "options"):
+        raise AppError("알 수 없는 동작이에요.")
+    row = None
+    if action == "save":
+        every = body.get("every")
+        title, message = clean_text(body.get("title"), 100), clean_block(body.get("message"), 500)
+        try:
+            month, day = int(body.get("month") or 0), int(body.get("day") or 0)
+            if every == "year":
+                date(2024, month, day)   # 윤년 기준: 2/29 도 받음
+            elif every != "month" or not 1 <= day <= 31:
+                raise ValueError
+        except (TypeError, ValueError):
+            raise AppError("알림 날짜를 확인해 주세요.")
+        off = body.get("off") or "on"   # 휴일일 때: 그날 / 다음 평일 / 앞 평일
+        if off not in ("on", "next", "prev"):
+            raise AppError("휴일일 때 어떻게 할지 골라 주세요.")
+        if not title:
+            raise AppError("알림 이름을 적어 주세요.")
+        row = {"id": item_id or secrets.token_hex(6), "every": every, "month": month if every == "year" else 0,
+               "day": day, "off": off, "title": title, "message": message}
+
+    def edit(db, put):
+        data = alarm_data(db)
+        if action == "delete":
+            data["items"] = [x for x in data["items"] if x["id"] != item_id]
+        elif action == "save":
+            if any(x["id"] == item_id for x in data["items"]):
+                data["items"] = [row if x["id"] == item_id else x for x in data["items"]]
+            else:
+                data["items"].append(row)
+            if len(data["items"]) > ALARM_LIMIT:
+                raise AppError(f"알림은 {ALARM_LIMIT}개까지 저장할 수 있어요.")
+        else:
+            data["daily"] = bool(body.get("daily"))
+            data["time"] = clean_clock(body.get("time")) or "08:00"
+            data["quotes"] = None if body.get("quotes") is None else clean_block(body.get("quotes"), 20000)
+            data["holidays"] = clean_block(body.get("holidays"), 5000)
+        put("alarm", "main", data)
+
+    change({"save": "알림 저장", "delete": "알림 삭제", "options": "알림 설정"}[action], edit)
     return {}
 
 
@@ -5290,7 +5348,7 @@ def delete_fields(body):
 
 # ---------------------------------------------------------------- JSON 백업
 BACKUP_LIMIT = 200_000_000
-BACKUP_NAMES = (("bigtask", "Task"), ("pjtlist", "프로젝트 목록"), ("todo", "할 일·일정"), ("note_", "회의록"), ("notetmpl", "회의 틀"), ("daylog", "업무일지"), ("diary", "예전 업무일지"), ("equip", "장비"), ("issue", "이슈"),
+BACKUP_NAMES = (("bigtask", "Task"), ("pjtlist", "프로젝트 목록"), ("todo", "할 일·일정"), ("note_", "회의록"), ("notetmpl", "회의 틀"), ("alarm", "알림"), ("daylog", "업무일지"), ("diary", "예전 업무일지"), ("equip", "장비"), ("issue", "이슈"),
                 ("safety", "안전품질"), ("request", "자료 요청"), ("fieldtag", "현장 설치"))
 
 
@@ -5302,7 +5360,7 @@ def backup_json(body):
         stamps = {f"{kind}/{item_id}": at for kind, item_id, at in db.execute("SELECT kind,id,at FROM stamp")}
     text = json.dumps({"app": "work-dashboard", "type": "backup", "version": 1, "saved": now_text(), "items": rows, "stamps": stamps},
                       ensure_ascii=False, indent=1)
-    return {"name": f"OpsDesk-백업-{datetime.now():%Y%m%d-%H%M}.json", "text": text}
+    return {"name": f"업무관리-백업-{datetime.now():%Y%m%d-%H%M}.json", "text": text}
 
 
 def backup_counts(rows):
@@ -5361,7 +5419,7 @@ def save_daylog(body):
 
 
 # ---------------------------------------------------------------- PC↔태블릿 합치기
-MERGE_KINDS = {"todo": "할 일·일정", "note_": "회의록", "bigtask": "Task", "diary": "업무일지", "request": "자료 요청", "pjtlist": "프로젝트 목록", "daylog": "업무일지", "notetmpl": "회의 틀"}
+MERGE_KINDS = {"todo": "할 일·일정", "note_": "회의록", "bigtask": "Task", "diary": "업무일지", "request": "자료 요청", "pjtlist": "프로젝트 목록", "daylog": "업무일지", "notetmpl": "회의 틀", "alarm": "알림"}
 
 
 def merge_json(body):
@@ -5401,6 +5459,10 @@ def merge_json(body):
                 have = {t["id"] for t in old.get("items", [])} | {t["title"] for t in old.get("items", [])}
                 new = {**old, "items": [*old.get("items", []),
                                         *(t for t in value.get("items", []) if t["id"] not in have and t["title"] not in have)]}
+            elif kind == "alarm":   # 알림은 양쪽 것을 모두 남기고, 설정은 나중에 고친 쪽
+                have = {x["id"] for x in old.get("items", [])} | {x["title"] for x in old.get("items", [])}
+                new = {**(value if newer else old), "items": [*old.get("items", []),
+                       *(x for x in value.get("items", []) if x["id"] not in have and x["title"] not in have)]}
             elif kind == "daylog":   # 같은 날 양쪽에서 적었으면 두 쪽 줄을 모두 남김
                 mine_lines = old.get("text", "").split("\n")
                 extra = [x for x in value.get("text", "").split("\n") if x.strip() and x not in mine_lines]
@@ -5432,7 +5494,7 @@ POST_ROUTES = {
     "settings": save_settings, "browser": browser_setup, "open": open_item, "completed": done_list,
     "shortcut": save_shortcut, "delete": delete_item, "reorder": reorder, "group": save_group,
     "request": save_request, "request-action": request_action, "target": update_target,
-    "bt-save": bt_save, "pjt-meta": pjt_meta, "tmpl-meta": tmpl_meta, "bt-action": bt_action,
+    "bt-save": bt_save, "pjt-meta": pjt_meta, "tmpl-meta": tmpl_meta, "alarm-meta": alarm_meta, "bt-action": bt_action,
     "undo": lambda body: step(False), "redo": lambda body: step(True),
     "field-save": save_field, "field-add": add_fields, "field-paste": paste_fields, "field-group": group_fields,
     "field-group-dates": group_dates, "field-fill": fill_fields, "field-delete": delete_fields,
@@ -5611,11 +5673,11 @@ def already_running(url):
 
 
 def ask(text):
-    return ctypes.windll.user32.MessageBoxW(None, text, "Ops Desk", 0x4 | 0x20 | 0x40000) == 6  # 예
+    return ctypes.windll.user32.MessageBoxW(None, text, "업무관리", 0x4 | 0x20 | 0x40000) == 6  # 예
 
 
 def tell(text):
-    ctypes.windll.user32.MessageBoxW(None, text, "Ops Desk", 0x10 | 0x40000)
+    ctypes.windll.user32.MessageBoxW(None, text, "업무관리", 0x10 | 0x40000)
 
 
 def listener_pid():
