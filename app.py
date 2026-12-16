@@ -648,7 +648,11 @@ def save_request(body):
     folder, item_id = clean_path(body.get("folder")), str(body.get("id") or "")
     task_id = "" if item_id else clean_task_id(body.get("taskId"))   # 이 할 일로 만든 요청
 
+    bt = "" if item_id else str(body.get("bt") or "")   # 이 Task 에서 만든 요청
+
     def edit(db, put):
+        if bt:
+            live_bt(db, bt)
         old = live_request(db, item_id) if item_id else None
         path = folder
         if path and path != (old or {}).get("folder"):
@@ -666,6 +670,7 @@ def save_request(body):
             "sync": bool(body.get("sync", (old or {}).get("sync", False))),
             "targets": [existing.get(n) or new_target(n) for n in names],
             **({"tasks": [task_id]} if task_id else {}),
+            **({"bt": bt} if bt else {}),
         })
         return {"id": new_id}
 

@@ -81,14 +81,17 @@
   #btSplit:hover,#btSplit:focus-visible,#btSplit.drag{background-image:linear-gradient(var(--a),var(--a));background-size:4px 100%}
   #btLinkForm{flex-wrap:wrap}
   .btitem{margin-bottom:8px}
-  .dlcols{flex:1;min-height:0;display:grid;grid-template-columns:30% minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:14px;padding:10px 14px 14px}
+  .dlcols{flex:1;min-height:0;display:grid;grid-template-columns:46% minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:14px;padding:10px 14px 14px}
   .dlside,.dlmain{display:flex;flex-direction:column;gap:8px;min-height:0}.dlside .scroll{flex:1}
   .dlday{display:flex;gap:8px;align-items:center;white-space:nowrap}.dlday input{width:180px}
   #dlSearch{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line2);border-radius:999px;padding:8px 14px}
   #dlText{flex:1;min-height:240px;resize:none;line-height:1.8}
   .dlmonth>summary{cursor:pointer;padding:6px 4px;color:var(--muted)}.dlmonth>summary small{margin-left:8px}
   .dlpick{display:flex;gap:8px}.dlpick select{flex:1;min-width:0}
-  @media (max-width:800px){.dlcols{grid-template-columns:1fr;grid-template-rows:180px auto}}
+  #dlList .btitem{display:flex;gap:12px;align-items:baseline;margin-bottom:4px;padding:6px 12px}
+  #dlList .btitem>span{flex:none;min-width:104px}
+  #dlList .btitem>small{flex:1;min-width:0;margin:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  @media (max-width:800px){.dlcols{grid-template-columns:1fr;grid-template-rows:240px auto}}
   .fuitem{display:flex;gap:10px;align-items:center;margin:6px 0}.fuitem.done span{text-decoration:line-through;color:var(--muted)}.fuitem small{color:var(--muted)}.fuitem small.late{color:var(--red)}
   .btrowline{display:flex;gap:4px;align-items:flex-start}.btrowline .btitem{flex:1;min-width:0}.btrowline .npin{margin-top:6px}
   .btitem.dragover{border-color:var(--warn)}
@@ -1027,6 +1030,9 @@
           <h4>할 일</h4>
           <div id="btTodos"></div>
           <form class="btadd" id="btTodoForm" autocomplete="off"><input type="text" id="btTodoTitle" maxlength="200" aria-label="할 일" placeholder="할 일 추가"><input type="date" id="btTodoDate" aria-label="마감일"><button class="btn">추가</button></form>
+          <h4>자료 접수·취합</h4>
+          <div id="btReqs"></div>
+          <div class="btadd"><button class="btn" type="button" id="btReqNew">+ 자료 요청</button></div>
           <h4>진행 사항</h4>
           <textarea id="btProgress" rows="10" maxlength="20000" aria-label="진행 사항" placeholder="진행 상황을 자유롭게 적어요"></textarea>
           <h4>관련 자료</h4>
@@ -1691,7 +1697,7 @@
 
 <script>
 const SESSION = 'tablet';
-const PAGE_VERSION = '6dacfd0ad645';
+const PAGE_VERSION = 'fbf534322697';
 // 이전 프로그램이 켜진 채 새 화면 파일만 읽힌 경우
 const staleText = () => store && store.version !== PAGE_VERSION
   ? '이전 버전 프로그램이 아직 켜져 있어서 저장이 제대로 안 돼요. [설정] → [대시보드 프로그램 종료]를 누른 뒤, 새 폴더의 "대시보드 시작" 파일을 다시 실행하세요.'
@@ -1927,6 +1933,7 @@ function taskRow(t, today){
   onMenu(row, ev => [
     [t.source ? sourceName(t) : '수정', () => openEdit(t, 'task')],
     ...pinItems(t),
+    ...delayItems(t),
     ['제목 복사', () => copy(t.title)],
     ...(linked ? [
       ['연결된 자료 요청 보기', () => reveal('requests', `#requests [data-id="${CSS.escape(linked.id)}"]`)],
@@ -1935,6 +1942,7 @@ function taskRow(t, today){
       ['자료 요청에 연결…', () => pickRequest(t, row, ev.clientX, ev.clientY)],
       ['이 일로 자료 요청 만들기', () => editRequest(null, {title: t.title, due: t.end >= today ? t.end : '', taskId: t.id})],
     ]),
+    ...(t.source === 'action' ? ['-', ['삭제 (회의록 액션도 지움)', () => removeAction(t), 'danger']] : []),
     ...(t.source ? [] : ['-', ['복제', () => duplicateAndEdit(t, 'task')], ['삭제', () => askDelete(t, 'task'), 'danger']]),
   ]);
   return row;
@@ -2383,6 +2391,17 @@ async function sendEdit(id){
 $('edDelete').onclick = () => { const {item, kind} = editState; $('editing').close(); askDelete(item, kind); };
 
 // 일정·할 일 공통 우클릭 메뉴
+// 할 일 날짜 미루기: 내일 / 다음 주(원래 날짜와 오늘 중 늦은 날에서 7일 뒤)
+const delayItems = t => t.source ? [] : [['내일로 미루기', () => delayTask(t, false)], ['다음 주로 미루기', () => delayTask(t, true)]];
+async function delayTask(t, week){
+  if (t.repeat && !confirm('반복 항목이에요. 바꾼 날짜가 앞으로의 모든 반복에 적용돼요.\n계속할까요?')) return;
+  try {
+    const before = (await api('task-detail', {taskId: t.id})).values, today = iso(new Date());
+    const day = week ? moveDays(before.date > today ? before.date : today, 7) : moveDays(today, 1);
+    await api('edit-task', {taskId: t.id, before, after: {...before, date: day, endDate: day}});
+    await load(); await loadState(); toast(`${label(day)}로 옮겼어요. Ctrl+Z로 되돌릴 수 있어요.`);
+  } catch (e) { toast(e.message, 4500); }
+}
 function itemMenu(item, kind){
   const done = pending.has(item.id);
   const complete = [done ? '완료 취소' : '완료 처리', () => toggleTask(item, !done)];
@@ -2391,6 +2410,7 @@ function itemMenu(item, kind){
     ['수정', () => openEdit(item, kind)],
     ['복제', () => duplicateAndEdit(item, kind)],
     complete,
+    ...(kind === 'task' ? delayItems(item) : []),
     '-',
     ['삭제', () => askDelete(item, kind), 'danger'],
   ];
@@ -2827,7 +2847,7 @@ function renderRequests(){
   renderDetail();
 }
 
-let editing = null, editingTask = '';
+let editing = null, editingTask = '', editingBt = '';
 function renderGroups(){
   const box = $('rqGroups'); box.replaceChildren();
   if (store.group.length) box.append(el('span','meta','묶음 추가:'));
@@ -2855,7 +2875,7 @@ async function saveGroup(id, name, members = splitNames($('rqTargets').value)){
 }
 function editRequest(r, preset = {}){
   if (!store) return;
-  editing = r?.id || ''; editingTask = preset.taskId || '';
+  editing = r?.id || ''; editingTask = preset.taskId || ''; editingBt = preset.bt || '';
   $('rqTitle').textContent = r ? '자료 요청 수정' : '새 자료 요청';
   $('rqName').value = r?.title ?? preset.title ?? '';
   $('rqDue').value = r?.due ?? preset.due ?? '';
@@ -2873,7 +2893,7 @@ $('requestForm').onsubmit = async ev => {
   const submit = ev.submitter; if (submit) submit.disabled = true;
   try {
     await api('request', {id: editing, title: $('rqName').value, due: $('rqDue').value, targets: splitNames($('rqTargets').value),
-      memo: $('rqMemo').value, folder: $('rqFolder').value, makeFolder: !editing && $('rqMake').checked, taskId: editingTask});
+      memo: $('rqMemo').value, folder: $('rqFolder').value, makeFolder: !editing && $('rqMake').checked, taskId: editingTask, bt: editingBt});
     $('request').close(); await loadState(); renderTasks(); scheduleSync(); toast('저장했어요.');
   } catch (e) { $('rqError').textContent = e.message; }
   finally { if (submit) submit.disabled = false; }
@@ -3317,6 +3337,27 @@ function showTab(name){
   if (name === 'work') renderEvents();
 }
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+// Alt+N: Task·회의록 탭에서 새로 등록
+for (const id of ['btNew','mtNew']) { $(id).title = 'Alt+N'; $(id).setAttribute('aria-keyshortcuts', 'Alt+N'); }
+addEventListener('keydown', ev => {
+  if (!ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.code !== 'KeyN') return;
+  const add = !$('paneTask').hidden ? $('btNew') : !$('paneMeeting').hidden ? $('mtNew') : null;
+  if (!add && $('paneWork').hidden) return;
+  ev.preventDefault();
+  if (ev.repeat || document.querySelector('dialog[open]')) return;
+  if (add) return add.click();
+  if (cols.tasks === 'off') setCol('tasks', 'normal');   // 업무 탭: 빠른 할 일 칸으로
+  $('quickTitle').scrollIntoView({block: 'nearest'}); $('quickTitle').focus();
+});
+// 창에서 Ctrl+Enter = 저장(등록) 단추. 설정 창은 칸마다 단추가 달라 제외
+addEventListener('keydown', ev => {
+  if (ev.key !== 'Enter' || !(ev.ctrlKey || ev.metaKey) || ev.defaultPrevented || ev.repeat) return;
+  const form = ev.target.closest?.('dialog[open]:not(#settings) form'), save = form?.querySelector('button.primary');
+  if (!save) return;
+  ev.preventDefault();
+  if (ev.isComposing) setTimeout(() => save.click());   // 한글 조합이 끝난 뒤에
+  else save.click();
+});
 // Alt+1~6: 왼쪽 탭 순서대로 이동. 창이 열려 있거나 장비 표의 칸을 고치는 중이면 옮기지 않음
 document.querySelectorAll('.tab').forEach((b, i) => { b.title = `Alt+${i + 1}`; b.setAttribute('aria-keyshortcuts', `Alt+${i + 1}`); });
 addEventListener('keydown', ev => {
@@ -5137,7 +5178,13 @@ function seriesBlock(g, matches){
   return block;
 }
 function removeNote(n){
-  if (confirm(`'${n.title}' 기록을 삭제할까요?\nCtrl+Z로 되돌릴 수 있어요.`)) act('note-delete', {id: n.id});
+  const left = n.push !== false && n.actions.some(i => !i.done) ? '\n이 기록의 액션은 할 일에서도 함께 지워져요.' : '';
+  const before = notes().some(x => x.next === n.id) ? '\n이어 만든 회의라서, 지난 회의의 액션은 할 일에 다시 보여요.' : '';
+  if (confirm(`'${n.title}' 기록을 삭제할까요?${left}${before}\nCtrl+Z로 되돌릴 수 있어요.`)) act('note-delete', {id: n.id});
+}
+function removeAction(t){
+  const n = notes().find(x => x.id === t.noteId), item = n?.actions.find(i => i.id === t.itemId);
+  if (item) removeNoteItem(n, 'actions', item);
 }
 function renderNotes(){
   if (!store) return;
@@ -5810,9 +5857,15 @@ function btRemove(b){
 }
 function btMenu(b){
   const ids = btActiveIds(), at = ids.indexOf(b.id);
-  return [['열기', () => showBigTask(b.id)], [b.star ? '별표 해제' : '별표 (상단에)', () => btStar(b)],
+  return [['열기', () => showBigTask(b.id)], ['보고용 복사', () => copy(btReport(b), '복사했어요. 메일에 붙여 넣으세요.')], [b.star ? '별표 해제' : '별표 (상단에)', () => btStar(b)],
     ...(at > 0 ? [['위로', () => btMove(b.id, at - 1)]] : []), ...(at >= 0 && at < ids.length - 1 ? [['아래로', () => btMove(b.id, at + 1)]] : []),
     [b.done ? '다시 열기' : '완료 → 보관함', () => btAct({action: b.done ? 'reopen' : 'archive', id: b.id})], '-', ['삭제', () => btRemove(b), 'danger']];
+}
+function btReport(b){
+  const todos = btTodosOf(b.id), head = [`마감: ${b.due ? label(b.due) : '없음'}`, pjtText(b) && `프로젝트: ${pjtText(b)}`].filter(Boolean).join(' · ');
+  const lines = todos.map(t => `${t.done ? '[완료]' : '[진행]'} ${t.title}${t.due ? ` (${label(t.due)})` : ''}${t.result ? `\n    → ${t.result.replace(/\n/g, '\n      ')}` : ''}`);
+  const part = (name, text) => text?.trim() ? `\n\n■ ${name}\n${text.trim()}` : '';
+  return `[${b.title}]\n${head}${part('개요', b.plan)}${part('할 일', lines.join('\n'))}${part('진행 사항', b.progress)}`;
 }
 const btAct = (body, done) => act('bt-action', body, done).then(r => { if (r) scheduleSync(); return r; });
 const btSave = body => act('bt-save', body);
@@ -5937,6 +5990,9 @@ function renderBigTasks(){
   const again = draft && $('btTodos').querySelector(`.btresult[data-id="${CSS.escape(draft.id)}"]`);
   if (again) { again.value = draft.value; again.focus(); again.setSelectionRange(draft.at, draft.at); }
   if (!todos.length) $('btTodos').append(el('div','empty', '아직 할 일이 없어요. 여기서 더한 할 일은 업무 탭에도 보여요.'));
+  const reqs = store.requests.filter(r => r.bt === b.id);
+  $('btReqs').replaceChildren(...reqs.map(linkChip));
+  if (!reqs.length) $('btReqs').append(el('div','empty', '업체에서 받을 자료를 등록하면 접수 현황이 여기에 보여요.'));
   $('btLinks').replaceChildren(...b.links.map(x => {
     const open = button('btn btlink', `${x.kind === 'site' ? '🌐' : x.kind === 'folder' ? '📁' : '📄'} ${x.label}`, async () => {
       try { const r = await api('bt-action', {action: 'link-open', id: b.id, linkId: x.id}); if (r.url) openSite(r.url); }
@@ -5973,6 +6029,10 @@ $('btArchive').onclick = () => {
 $('btDelete').onclick = () => {
   const b = bigTasks().find(x => x.id === btShown);
   if (b && confirm(`'${b.title}' Task를 삭제할까요?\n할 일은 남고 연결만 풀려요. Ctrl+Z로 되돌릴 수 있어요.`)) btAct({action: 'delete', id: b.id}, '삭제했어요.');
+};
+$('btReqNew').onclick = () => {
+  const b = bigTasks().find(x => x.id === btShown);
+  if (b) editRequest(null, {title: b.title, due: b.due >= iso(new Date()) ? b.due : '', bt: b.id});
 };
 $('btTodoForm').onsubmit = async ev => {
   ev.preventDefault();
@@ -6176,7 +6236,7 @@ function renderDaylog(){
     const found = word ? lines.find(s => s.toLowerCase().includes(word)) : lines[0];
     card.append(el('span', '', (x.date === today ? '오늘 · ' : '') + label(x.date)), el('small', '', found || '아직 적은 것이 없어요'));
     card.setAttribute('aria-pressed', x.date === dlDay);
-    if (x.text) onMenu(card, () => [['삭제', () => {
+    if (x.text) onMenu(card, () => [['내용 복사', () => copy(x.text)], '-', ['삭제', () => {
       if (confirm(`${label(x.date)} 업무일지를 삭제할까요?\n되돌리기로 살릴 수 있어요.`)) { dlDraft.delete(x.date); keepDraft(); act('daylog-save', {date: x.date, text: ''}); }
     }, 'danger']]);
     return card;
