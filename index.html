@@ -71,6 +71,7 @@
   .btmini span,.btitem span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
   .btmini small,.btitem small{display:block;color:var(--muted);font-size:12px}
   .btmini small.late,.btitem small.late{color:var(--red)}
+  .btmini small.stale,.btitem small.stale{color:var(--warn)}
   .btbar{display:block;height:4px;margin-top:5px;border-radius:99px;background:var(--line)}
   .btbar i{display:block;height:100%;border-radius:99px;background:var(--a)}
   .btcols{flex:1;min-height:0;display:grid;grid-template-columns:var(--btw,30%) 10px minmax(0,1fr);grid-template-rows:minmax(0,1fr);column-gap:8px;padding:10px 14px 14px}
@@ -1524,7 +1525,7 @@
     <div class="igrid">
       <label>종류<select id="nt-type"><option value="weekly">회의</option><option value="memo">메모</option></select></label>
       <label>날짜<input type="date" id="nt-date"></label>
-      <label data-for="weekly">참석<input type="text" id="nt-attendees"></label>
+      <label id="ntTmplRow" hidden>회의 틀<select id="nt-tmpl"></select></label>
       <label data-for="none">상태<select id="nt-status"><option value="">진행 중</option><option value="종료">종료</option></select></label>
       <label data-for="memo">분류<input type="text" id="nt-category"></label>
     </div>
@@ -1595,6 +1596,10 @@
   </section>
 
   <section data-pane="work">
+    <h4>근무시간</h4>
+    <div class="times"><label>출근<input type="time" id="hrStart"></label><label>퇴근<input type="time" id="hrOff"></label>
+      <label>점심 시작<input type="time" id="hrLunch"></label><label>점심 끝<input type="time" id="hrLunchEnd"></label></div>
+    <p>바꾸면 바로 반영돼요. 이 기기에만 적용돼요.</p>
     <h4>해야 할 일</h4>
     <label>'곧 마감' 칸에 보여 줄 기간<select id="setSoon"><option value="0">칸을 보이지 않음</option><option value="1">내일까지</option><option value="2">2일 이내</option><option value="3">3일 이내</option><option value="5">5일 이내</option><option value="7">7일 이내</option><option value="14">14일 이내</option></select></label>
     <p>마감일이 지나지 않았고 이 기간 안인 할 일을 미리 보여 줘요. 바꾸면 바로 반영돼요.</p>
@@ -1618,6 +1623,15 @@
   </section>
 
   <section data-pane="meeting">
+    <h4>회의 틀</h4>
+    <p>자주 하는 회의의 제목과 기본 항목을 저장해 두면, 새 회의를 만들 때 [회의 틀]에서 골라요.</p>
+    <div id="tmplRows"></div>
+    <form id="tmplForm" autocomplete="off">
+      <label>회의 제목<input type="text" id="tmplTitle" maxlength="180" required></label>
+      <label>기본 항목<textarea id="tmplBody" rows="6" maxlength="5000" placeholder="1. 지난 회의 확인&#10;2. 진행 현황&#10;3. 요청 사항"></textarea></label>
+      <div class="actions"><button class="btn" type="button" id="tmplNew">새로 적기</button><button class="btn primary" id="tmplSave">틀 저장</button></div>
+    </form>
+    <h4>메일</h4>
     <label>보낼 메일 주소 <input type="email" id="mailTo" maxlength="120" placeholder="메일로 보내기를 누르면 받는 사람"></label>
   </section>
 
@@ -1677,7 +1691,7 @@
 
 <script>
 const SESSION = 'tablet';
-const PAGE_VERSION = 'fdf7d69eaf71';
+const PAGE_VERSION = '6dacfd0ad645';
 // 이전 프로그램이 켜진 채 새 화면 파일만 읽힌 경우
 const staleText = () => store && store.version !== PAGE_VERSION
   ? '이전 버전 프로그램이 아직 켜져 있어서 저장이 제대로 안 돼요. [설정] → [대시보드 프로그램 종료]를 누른 뒤, 새 폴더의 "대시보드 시작" 파일을 다시 실행하세요.'
@@ -2383,9 +2397,18 @@ function itemMenu(item, kind){
 }
 
 // ---------------------------------------------------------------- 점심시간
-const LUNCH = {s: 11*60, f: 13*60};
-const DAYBAR = {s: 7*60, f: 19*60};   // 왼쪽 끝 = 출근 시간
-const OFFWORK = 17*60;
+const HOURS_BASE = {start:'07:00', lunch:'11:00', lunchEnd:'13:00', off:'17:00'};
+const LUNCH = {}, DAYBAR = {};   // DAYBAR 왼쪽 끝 = 출근 시간
+let OFFWORK;
+const minutesOf = text => { const [h, m] = String(text).split(':').map(Number); return h*60 + m; };
+const hoursOk = h => { const [a, b, c, d] = ['start','lunch','lunchEnd','off'].map(k => minutesOf(h?.[k])); return a <= b && b < c && c <= d; };
+function applyHours(saved){
+  const h = hoursOk(saved) ? saved : HOURS_BASE;
+  LUNCH.s = minutesOf(h.lunch); LUNCH.f = minutesOf(h.lunchEnd); OFFWORK = minutesOf(h.off);
+  DAYBAR.s = minutesOf(h.start); DAYBAR.f = Math.min(24*60, Math.max(19*60, OFFWORK + 120));
+  return h;
+}
+applyHours(keep('hours', null));
 // 머리글 알림: 점심 30분 전부터 끝날 때까지
 function renderLunch(){
   const now = nowMin(), box = $('lunch');
@@ -2440,8 +2463,8 @@ function status(e, day, now){
 function renderDay(today, now){
   const timed = today.filter(x => x.st.s !== undefined);
   // 기본 07:00~19:00. 그 밖의 일정이 있는 날만 넓힘
-  const from = Math.min(DAYBAR.s, ...timed.filter(x => x.st.s < DAYBAR.s).map(x => Math.floor(x.st.s/60)*60));
-  const to = Math.max(DAYBAR.f, ...timed.map(x => Math.ceil(x.st.f/60)*60));
+  const from = Math.min(Math.floor(DAYBAR.s/60)*60, ...timed.filter(x => x.st.s < DAYBAR.s).map(x => Math.floor(x.st.s/60)*60));
+  const to = Math.max(Math.ceil(DAYBAR.f/60)*60, ...timed.map(x => Math.ceil(x.st.f/60)*60));
   const at = m => Math.min(100, Math.max(0, (m-from)/(to-from)*100));
   const track = el('div','track'), gone = el('div','gone'); gone.style.width = at(now)+'%'; track.append(gone);
   const meal = el('div','meal' + (now >= LUNCH.f ? ' past' : ''), '🍱');
@@ -5039,7 +5062,7 @@ function noteCard(n){
   if (hasNext(n)) sum.append(el('span','nchip', '다음 회의로 넘김'));
   else if (isMeeting(n) && !closed) {
     const more = button('btn nnext', '이어 만들기', ev => { ev.preventDefault(); ev.stopPropagation(); makeNext(n); });
-    more.title = '다음 회의 이어 만들기: 제목·참석자·안 끝난 액션을 가져와요'; more.onkeydown = ev => ev.stopPropagation(); sum.append(more);
+    more.title = '다음 회의 이어 만들기: 제목·안 끝난 액션을 가져와요'; more.onkeydown = ev => ev.stopPropagation(); sum.append(more);
   }
   card.append(sum);
   sum.addEventListener('click', () => { card.open ? openCards.delete(n.id) : openCards.add(n.id); remember('openNotes', [...openCards]); });
@@ -5208,12 +5231,23 @@ function editNote(n){
   noteEditing = {id: n?.id || '', before: {...values}};
   $('ntHead').textContent = n ? '기록 수정' : '새 기록';
   $('nt-type').value = type; $('nt-date').value = n ? n.date : iso(new Date()); $('nt-title').value = n?.title || '';
-  $('nt-attendees').value = n?.attendees || ''; $('nt-status').value = n?.status === '종료' ? '종료' : ''; $('nt-category').value = n?.category || '';
-  noteEditing.meta = Object.fromEntries(['type','date','title','attendees','status','category'].map(k => [k, $('nt-' + k).value]));
+  $('nt-status').value = n?.status === '종료' ? '종료' : ''; $('nt-category').value = n?.category || '';
+  noteEditing.meta = Object.fromEntries(['type','date','title','status','category'].map(k => [k, $('nt-' + k).value]));
   $('nt-push').checked = n ? n.push !== false : true; noteEditing.push = $('nt-push').checked;
-  noteArea = null; noteFields(values); $('ntError').textContent = ''; $('noteedit').showModal(); $('nt-title').focus();
+  noteArea = null; noteFields(values); $('ntError').textContent = '';
+  $('nt-tmpl').replaceChildren(new Option('고르지 않음', ''), ...tmpls().map(t => new Option(t.title, t.id))); showTmplRow();
+  $('noteedit').showModal(); $('nt-title').focus();
 }
-$('nt-type').onchange = () => noteFields({...noteEditing.before, ...typedValues()});
+// 회의 틀은 새 회의를 만들 때만 고름
+const showTmplRow = () => { $('ntTmplRow').hidden = !!noteEditing.id || $('nt-type').value !== 'weekly' || !tmpls().length; };
+$('nt-type').onchange = () => { noteFields({...noteEditing.before, ...typedValues()}); showTmplRow(); };
+$('nt-tmpl').onchange = () => {
+  const t = tmpls().find(x => x.id === $('nt-tmpl').value); if (!t) return;
+  const now = typedValues().body || '';
+  if (now.trim() && now !== noteEditing.tmplBody && !confirm('적어 둔 회의 내용을 틀의 내용으로 바꿀까요?')) return;
+  $('nt-title').value = t.title; noteEditing.tmplBody = t.body;
+  noteFields({...typedValues(), body: t.body});
+};
 let noteArea = null;   // 마지막으로 누른 본문 칸
 const textArea = node => node?.matches?.('textarea') && !NOTE_LISTS.includes(node.dataset.key);
 $('ntFields').addEventListener('focusin', ev => { if (textArea(ev.target)) noteArea = ev.target; else if (ev.target.matches('textarea')) noteArea = null; });
@@ -5304,6 +5338,22 @@ $('mtFold').onclick = () => {
 };
 $('mtPaste').onclick = () => { $('pasteText').value = ''; $('pasteError').textContent = ''; $('notepaste').showModal(); $('pasteText').focus(); };
 $('mailTo').value = keep('mailTo', '');
+const tmpls = () => store?.noteTmpl || [];
+let tmplId = '';   // 고치는 중인 틀
+function clearTmplForm(){ tmplId = ''; $('tmplTitle').value = $('tmplBody').value = ''; $('tmplSave').textContent = '틀 저장'; }
+function drawTmplRows(){
+  $('tmplRows').replaceChildren(...tmpls().map(t => {
+    const open = button('bttag grow', t.title, () => { tmplId = t.id; $('tmplTitle').value = t.title; $('tmplBody').value = t.body; $('tmplSave').textContent = '고친 내용 저장'; });
+    return btLine(open, '', async () => {
+      if (confirm(`'${t.title}' 회의 틀을 삭제할까요?\nCtrl+Z로 되돌릴 수 있어요.`) && await act('tmpl-meta', {action: 'delete', id: t.id})) { clearTmplForm(); drawTmplRows(); }
+    }, t.title);
+  }));
+}
+$('tmplNew').onclick = () => { clearTmplForm(); $('tmplTitle').focus(); };
+$('tmplForm').onsubmit = async ev => {
+  ev.preventDefault();
+  if (await act('tmpl-meta', {action: 'save', id: tmplId, title: $('tmplTitle').value, body: $('tmplBody').value}, '회의 틀을 저장했어요.')) { clearTmplForm(); drawTmplRows(); }
+};
 $('setTheme').value = keep('theme', '');
 $('setTheme').onchange = () => { remember('theme', $('setTheme').value); applyTheme($('setTheme').value); };
 $('mailTo').onchange = () => remember('mailTo', $('mailTo').value.trim());
@@ -5766,12 +5816,15 @@ function btMenu(b){
 }
 const btAct = (body, done) => act('bt-action', body, done).then(r => { if (r) scheduleSync(); return r; });
 const btSave = body => act('bt-save', body);
+const STALE_DAYS = 7;   // 진행 사항이 이만큼 안 바뀌면 표시
 function btCard(b, cls){
   const card = button(cls, '', () => showBigTask(b.id)), todos = btTodosOf(b.id), done = todos.filter(t => t.done).length;
   const today = iso(new Date()), late = !b.done && b.due && b.due < today;
   const when = !b.due ? '마감일 없음' : late ? `${daysBetween(b.due, today)}일 지연` : b.due === today ? '오늘 마감' : `D-${daysBetween(today, b.due)} · ${label(b.due)}`;
   card.append(el('span','', (b.star ? '★ ' : '') + b.title), el('small', late ? 'late' : '', [when, pjtText(b), todos.length && `할 일 ${done}/${todos.length}`].filter(Boolean).join(' · ')));
   const bar = el('span','btbar'), fill = el('i'); fill.style.width = `${todos.length ? Math.round(done / todos.length * 100) : 0}%`; bar.append(fill); card.append(bar);
+  const idle = !b.done && b.progressAt ? daysBetween(b.progressAt.slice(0, 10), today) : 0;
+  if (idle >= STALE_DAYS) card.append(el('small', 'stale', `⏸ 진행 사항 ${idle}일째 그대로`));
   onMenu(card, () => btMenu(b));
   return card;
 }
@@ -6262,8 +6315,17 @@ $('search').addEventListener('click', ev => { if (ev.target === $('search')) $('
 
 // ---------------------------------------------------------------- 설정
 $('setSoon').onchange = () => { remember('soonDays', Number($('setSoon').value)); renderTasks(); toast('바꿨어요.'); };
+const HOUR_FIELDS = {start:'hrStart', lunch:'hrLunch', lunchEnd:'hrLunchEnd', off:'hrOff'};
+for (const id of Object.values(HOUR_FIELDS)) $(id).onchange = () => {
+  const next = Object.fromEntries(Object.entries(HOUR_FIELDS).map(([k, i]) => [k, $(i).value]));
+  if (!hoursOk(next)) return toast('출근 → 점심 → 퇴근 순서가 맞게 적어 주세요.', 4000);
+  remember('hours', next); applyHours(next); renderLunch(); redrawItems(); toast('바꿨어요.');
+};
 function fillSettings(){
   $('setSoon').value = String(soonDays());
+  const hours = applyHours(keep('hours', null));
+  for (const [k, id] of Object.entries(HOUR_FIELDS)) $(id).value = hours[k];
+  clearTmplForm(); drawTmplRows();
 }
 // 이슈 분류·원인 주체, 안전품질 근거 종류 목록
 function drawIssueMeta(){

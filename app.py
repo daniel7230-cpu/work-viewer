@@ -292,9 +292,22 @@ def database():
             if db.execute("PRAGMA user_version").fetchone()[0] < 5:
                 number_issues(db)
                 db.execute("PRAGMA user_version=5")
+            if db.execute("PRAGMA user_version").fetchone()[0] < 6:
+                date_progress(db)
+                db.execute("PRAGMA user_version=6")
         yield db
     finally:
         db.close()
+
+
+def date_progress(db):
+    """예전 Task 는 진행 사항을 바꾼 때를 몰라서, 마지막으로 고친 때를 처음 값으로 둠."""
+    for item_id, data in db.execute("SELECT id,data FROM item WHERE kind='bigtask'").fetchall():
+        item = json.loads(data)
+        if not item.get("progressAt"):
+            row = db.execute("SELECT at FROM stamp WHERE kind='bigtask' AND id=?", (item_id,)).fetchone()
+            item["progressAt"] = row[0] if row else item.get("created", "")
+            db.execute("UPDATE item SET data=? WHERE kind='bigtask' AND id=?", (dumps(item), item_id))
 
 
 def mirror_evidence(source, target):
@@ -428,6 +441,7 @@ def get_state():
             "bigTasks": [bt_view(t) for t in all_items(db, "bigtask") if not t.get("deleted")],
             "btTodos": bt_todos(db),
             "pjtList": pjt_names(db),
+            "noteTmpl": note_templates(db),
         }
 
 
@@ -1218,13 +1232,46 @@ def pjt_meta(body):
     return {}
 
 
+def note_templates(db):
+    item = read_item(db, "notetmpl", "main")
+    return list(item["items"]) if item else []
+
+
+def tmpl_meta(body):
+    """자주 하는 회의의 틀(제목·기본 항목)."""
+    action, item_id = body.get("action"), str(body.get("id") or "")
+    title, text = clean_text(body.get("title"), 180), clean_block(body.get("body"), 5000)
+    if action not in ("save", "delete"):
+        raise AppError("알 수 없는 동작이에요.")
+    if action == "save" and not title:
+        raise AppError("회의 제목을 적어 주세요.")
+
+    def edit(db, put):
+        items = note_templates(db)
+        if action == "delete":
+            items = [t for t in items if t["id"] != item_id]
+        else:
+            row = {"id": item_id or secrets.token_hex(6), "title": title, "body": text}
+            if any(t["id"] == item_id for t in items):
+                items = [row if t["id"] == item_id else t for t in items]
+            else:
+                items.append(row)
+        if len(items) > 30:
+            raise AppError("회의 틀은 30개까지 저장할 수 있어요.")
+        put("notetmpl", "main", {"items": items})
+
+    change("회의 틀 삭제" if action == "delete" else "회의 틀 저장", edit)
+    return {}
+
+
 def bt_save(body):
     item_id = str(body.get("id") or "")
     new_id = item_id or secrets.token_hex(8)
 
     def edit(db, put):
         item = dict(live_bt(db, item_id)) if item_id else {"id": new_id, "title": "", "due": "", "pjts": [], "plan": "",
-                                                           "progress": "", "logs": [], "links": [], "done": "", "created": now_text()}
+                                                           "progress": "", "logs": [], "links": [], "done": "", "created": now_text(),
+                                                           "progressAt": now_text()}
         if "title" in body:
             item["title"] = clean_text(body.get("title"))
         if "due" in body:
@@ -1234,7 +1281,10 @@ def bt_save(body):
         if "plan" in body:
             item["plan"] = clean_block(body.get("plan"), 10000)
         if "progress" in body:
-            item["progress"] = clean_block(body.get("progress"), 20000)
+            progress = clean_block(body.get("progress"), 20000)
+            if progress != bt_view(item)["progress"]:
+                item["progressAt"] = now_text()
+            item["progress"] = progress
         if not item["title"]:
             raise AppError("Task 이름을 입력해 주세요.")
         put("bigtask", new_id, item)
@@ -1315,6 +1365,7 @@ def bt_action(body):
 def bt_view(item):
     """예전 모양(프로젝트 한 칸, 한 줄씩 적던 진행 기록)도 지금 모양으로 보여 줌."""
     view = dict(item)
+    view.setdefault("progressAt", view.get("created", ""))
     if "pjts" not in view:
         view["pjts"] = [view["pjt"]] if view.get("pjt") else []
     if "progress" not in view:
@@ -3970,7 +4021,7 @@ def paste_note(body):
 
 # ---- 이어지는 회의: series = 묶음 번호(첫 회의), next = 이어 만든 다음 회의
 def next_note(body):
-    """제목·참석자·분류(프로젝트)·안 끝난 액션을 가져와 다음 회의를 만듦."""
+    """제목·분류(프로젝트)·안 끝난 액션을 가져와 다음 회의를 만듦."""
     def edit(db, put):
         source = live_note(db, body.get("id"))
         after = read_item(db, "note_", source.get("next") or "")
@@ -3978,7 +4029,7 @@ def next_note(body):
             return {"id": after["id"], "made": False}
         series = source.get("series") or source["id"]
         note = new_note(db)
-        note.update({"type": source["type"], "title": source["title"], "attendees": source["attendees"],
+        note.update({"type": source["type"], "title": source["title"],
                      "category": source["category"], "date": date.today().isoformat(), "series": series,
                      "actions": [dict(a) for a in source.get("actions") or [] if not a.get("done")],
                      "push": source.get("push") is not False})
@@ -5234,7 +5285,7 @@ def delete_fields(body):
 
 # ---------------------------------------------------------------- JSON 백업
 BACKUP_LIMIT = 200_000_000
-BACKUP_NAMES = (("bigtask", "Task"), ("pjtlist", "프로젝트 목록"), ("todo", "할 일·일정"), ("note_", "회의록"), ("daylog", "업무일지"), ("diary", "예전 업무일지"), ("equip", "장비"), ("issue", "이슈"),
+BACKUP_NAMES = (("bigtask", "Task"), ("pjtlist", "프로젝트 목록"), ("todo", "할 일·일정"), ("note_", "회의록"), ("notetmpl", "회의 틀"), ("daylog", "업무일지"), ("diary", "예전 업무일지"), ("equip", "장비"), ("issue", "이슈"),
                 ("safety", "안전품질"), ("request", "자료 요청"), ("fieldtag", "현장 설치"))
 
 
@@ -5305,7 +5356,7 @@ def save_daylog(body):
 
 
 # ---------------------------------------------------------------- PC↔태블릿 합치기
-MERGE_KINDS = {"todo": "할 일·일정", "note_": "회의록", "bigtask": "Task", "diary": "업무일지", "request": "자료 요청", "pjtlist": "프로젝트 목록", "daylog": "업무일지"}
+MERGE_KINDS = {"todo": "할 일·일정", "note_": "회의록", "bigtask": "Task", "diary": "업무일지", "request": "자료 요청", "pjtlist": "프로젝트 목록", "daylog": "업무일지", "notetmpl": "회의 틀"}
 
 
 def merge_json(body):
@@ -5341,6 +5392,10 @@ def merge_json(body):
                 new = value
             elif kind == "pjtlist":
                 new = {**old, "names": list(dict.fromkeys([*old.get("names", []), *value.get("names", [])]))}
+            elif kind == "notetmpl":   # 양쪽에서 만든 틀을 모두 남김
+                have = {t["id"] for t in old.get("items", [])} | {t["title"] for t in old.get("items", [])}
+                new = {**old, "items": [*old.get("items", []),
+                                        *(t for t in value.get("items", []) if t["id"] not in have and t["title"] not in have)]}
             elif kind == "daylog":   # 같은 날 양쪽에서 적었으면 두 쪽 줄을 모두 남김
                 mine_lines = old.get("text", "").split("\n")
                 extra = [x for x in value.get("text", "").split("\n") if x.strip() and x not in mine_lines]
@@ -5372,7 +5427,7 @@ POST_ROUTES = {
     "settings": save_settings, "browser": browser_setup, "open": open_item, "completed": done_list,
     "shortcut": save_shortcut, "delete": delete_item, "reorder": reorder, "group": save_group,
     "request": save_request, "request-action": request_action, "target": update_target,
-    "bt-save": bt_save, "pjt-meta": pjt_meta, "bt-action": bt_action,
+    "bt-save": bt_save, "pjt-meta": pjt_meta, "tmpl-meta": tmpl_meta, "bt-action": bt_action,
     "undo": lambda body: step(False), "redo": lambda body: step(True),
     "field-save": save_field, "field-add": add_fields, "field-paste": paste_fields, "field-group": group_fields,
     "field-group-dates": group_dates, "field-fill": fill_fields, "field-delete": delete_fields,
