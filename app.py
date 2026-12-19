@@ -4831,6 +4831,8 @@ def remote_body(view, kind, project, token, base=None):
             zone = time_zone(token)
             if zone:
                 body["timeZone"] = zone
+        if kind == "event" and view["start"] and not base:   # 시간이 있는 새 일정은 15분 전 알림도 같이 (이미 있는 항목의 알림은 건드리지 않음)
+            body["reminders"] = ["TRIGGER:-PT15M"]
     return body
 
 

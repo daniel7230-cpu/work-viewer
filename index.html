@@ -170,6 +170,11 @@
   .ev input.evcheck:checked{border-color:var(--a);background:radial-gradient(circle,var(--a) 0 4px,transparent 5px);box-shadow:0 0 10px color-mix(in srgb,var(--a) 70%,transparent)}
   .ev time{font:300 14px var(--num);color:var(--ink2);padding-top:7px;font-variant-numeric:tabular-nums}
   .ev .orbit{position:relative}
+  .evgroup{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:6px;margin:2px 0;align-items:start}
+  .evgroup .ev{grid-template-columns:minmax(0,1fr) auto;gap:0 6px;padding:2px 8px;border:1px solid var(--line);border-radius:8px}
+  .evgroup .ev .orbit{display:none}
+  .evgroup .ev time{grid-column:1/-1;padding-top:3px;font-size:13px}
+  .evgroup .ev .evtop{flex-wrap:wrap}
   .ev .orbit::before{content:"";position:absolute;left:6px;top:0;bottom:0;width:1px;background:var(--line)}
   .ev .orbit::after{content:"";position:absolute;left:3px;top:13px;width:7px;height:7px;border-radius:50%;background:var(--bg);border:1px solid var(--b)}
   .ev .t{padding:5px 0}
@@ -373,6 +378,7 @@
   body{font-size:16px; line-height:1.55}
   h1{font-size:22px}
   .eyebrow{font-weight:400; font-size:12px; letter-spacing:.04em}
+  .tab-only{display:none}
   #saying{font-size:12px;line-height:1.35;color:var(--a);max-width:440px}
   #alarmList{display:grid;gap:12px;margin:12px 0}
   #alarmList b{display:block;font-size:17px}
@@ -501,6 +507,10 @@
   .meal.past{opacity:.45}
   .mealrow{display:flex;align-items:center;gap:7px;width:fit-content;max-width:calc(100% - 20px);margin:4px auto;font-size:13px;color:#ffe3d2;background:rgba(255,160,130,.13);border:1px dashed rgba(255,182,150,.55);border-radius:99px;padding:2px 14px}
   .mealrow.past{opacity:.55}
+  .ico{display:inline-flex;align-items:center}
+  .ico svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .meal .ico svg,.offmark .ico svg{width:13px;height:13px}
+  .mealrow{margin:1px auto;padding:0 10px;font-size:11.5px;line-height:1.4;gap:5px;border-width:1px}
   @media (prefers-reduced-motion:reduce){.lunch i{animation:none}}
 
   /* 요청 줄의 작은 표시 */
@@ -941,6 +951,9 @@
   :root[data-theme="arc"]{--bg:#05080f!important;--ink:#eef6ff!important;--panel:rgba(10,19,34,.9)!important;
     --solid:#0a1322!important;--field:#060b15!important;--line:rgba(90,190,255,.22)!important;--line2:rgba(90,190,255,.45)!important;--hover:rgba(90,190,255,.10)!important}
   :root[data-theme="plain"] .sky,:root[data-theme="arc"] .sky{display:none}
+  /* 회색톤(우주 빼고): 시간대 색이 눈에 띄도록 칸 위쪽 선과 은은한 빛, 바탕 모서리 빛에 포인트색을 입힘 */
+  :root[data-theme="plain"] .card{box-shadow:inset 0 2px 0 color-mix(in srgb,var(--a) 70%,transparent),0 0 26px color-mix(in srgb,var(--a) 13%,transparent)}
+  :root[data-theme="plain"] body{background:radial-gradient(ellipse at 15% -10%,color-mix(in srgb,var(--a) 16%,transparent),transparent 55%),var(--bg) fixed}
   :root[data-theme="arc"] body{background:radial-gradient(circle at 50% 45%,transparent 260px,rgba(88,200,255,.10) 262px,transparent 264px,transparent 380px,rgba(88,200,255,.08) 382px,transparent 384px,transparent 520px,color-mix(in srgb,var(--a) 7%,transparent) 522px,transparent 524px),radial-gradient(circle at 50% 45%,#0b1a30,#05080f 70%) fixed}
   :root[data-theme="arc"] .card{box-shadow:inset 0 0 26px rgba(88,200,255,.09)}
 </style>
@@ -1627,7 +1640,6 @@
       <label>나에게 한마디<textarea id="alMessage" rows="2" maxlength="500" placeholder="비워 둬도 돼요"></textarea></label>
       <div class="actions"><button class="btn" type="button" id="alNew">새로 적기</button><button class="btn primary" id="alSave">알림 저장</button></div>
     </form>
-    <label class="check"><input type="checkbox" id="alDaily">알림 창에도 오늘의 문구 띄우기</label>
     <label>알림 시각<input type="time" id="alTime"></label>
     <label>좌상단 문구 · 서양 철학자 (한 줄에 하나, 날마다 바뀌어요)<textarea id="alQuotes" rows="6" maxlength="20000"></textarea></label>
     <label>추가 휴일 (한 줄에 하나, 예: 2028-01-26)<textarea id="alHolidays" rows="3" maxlength="5000" placeholder="임시공휴일·회사 휴일. 2028년부터의 공휴일도 여기에 적어요"></textarea></label>
@@ -1665,8 +1677,8 @@
       <label>기본 항목<textarea id="tmplBody" rows="6" maxlength="5000" placeholder="1. 지난 회의 확인&#10;2. 진행 현황&#10;3. 요청 사항"></textarea></label>
       <div class="actions"><button class="btn" type="button" id="tmplNew">새로 적기</button><button class="btn primary" id="tmplSave">틀 저장</button></div>
     </form>
-    <h4>메일</h4>
-    <label>보낼 메일 주소 <input type="email" id="mailTo" maxlength="120" placeholder="메일로 보내기를 누르면 받는 사람"></label>
+    <h4 class="tab-only">메일</h4>
+    <label class="tab-only">보낼 메일 주소 <input type="email" id="mailTo" maxlength="120" placeholder="메일로 보내기를 누르면 받는 사람"></label>
   </section>
 
   <section data-pane="diary">
@@ -1725,7 +1737,9 @@
 
 <script>
 const SESSION = 'tablet';
-const PAGE_VERSION = 'dd03a4b6cef0';
+const IS_TAB = SESSION === 'tablet';
+if (IS_TAB) document.head.append(Object.assign(document.createElement('style'), {textContent: '.tab-only{display:revert!important}'}));   // 메일로 보내기는 태블릿에서만
+const PAGE_VERSION = '987be590d662';
 // 이전 프로그램이 켜진 채 새 화면 파일만 읽힌 경우
 const staleText = () => store && store.version !== PAGE_VERSION
   ? '이전 버전 프로그램이 아직 켜져 있어서 저장이 제대로 안 돼요. [설정] → [대시보드 프로그램 종료]를 누른 뒤, 새 폴더의 "대시보드 시작" 파일을 다시 실행하세요.'
@@ -2471,15 +2485,25 @@ function renderLunch(){
   box.dataset.text = text;
   box.replaceChildren(el('i','', leaving ? '🏠' : during ? '🍚' : '🍙'), text);
 }
+// 점심(숟가락·젓가락)과 퇴근(집) 선 그림
+const ICONS = {
+  meal: '<ellipse cx="7" cy="6.5" rx="2.6" ry="3.8"/><path d="M7 10.3V21"/><path d="M14 3l4 18M18 3l1.6 18"/>',
+  home: '<path d="M3.5 11.5L12 4l8.5 7.5"/><path d="M6 10v10h12V10"/>'
+};
+function icon(kind){
+  const span = el('span','ico');
+  span.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[kind]}</svg>`;
+  return span;
+}
 function offRow(now){
   const row = el('div','mealrow off' + (now >= OFFWORK + 30 ? ' past' : ''));
-  row.append(el('span','','🏠'), el('span','', `퇴근 시간 ${clockText(OFFWORK)}`));
+  row.append(icon('home'), el('span','', `퇴근 시간 ${clockText(OFFWORK)}`));
   return row;
 }
 function lunchRow(now){
   const during = now >= LUNCH.s && now < LUNCH.f;
   const row = el('div','mealrow' + (now >= LUNCH.f ? ' past' : ''));
-  row.append(el('span','','🍱'), el('span','', during ? `점심시간 · ~${clockText(LUNCH.f)} 맛있게 드세요` : `점심시간 ${clockText(LUNCH.s)}~${clockText(LUNCH.f)}`));
+  row.append(icon('meal'), el('span','', during ? `점심시간 · ~${clockText(LUNCH.f)} 맛있게 드세요` : `점심시간 ${clockText(LUNCH.s)}~${clockText(LUNCH.f)}`));
   return row;
 }
 
@@ -2515,11 +2539,11 @@ function renderDay(today, now){
   const to = Math.max(Math.ceil(DAYBAR.f/60)*60, ...timed.map(x => Math.ceil(x.st.f/60)*60));
   const at = m => Math.min(100, Math.max(0, (m-from)/(to-from)*100));
   const track = el('div','track'), gone = el('div','gone'); gone.style.width = at(now)+'%'; track.append(gone);
-  const meal = el('div','meal' + (now >= LUNCH.f ? ' past' : ''), '🍱');
+  const meal = el('div','meal' + (now >= LUNCH.f ? ' past' : '')); meal.append(icon('meal'));
   meal.style.left = at(LUNCH.s)+'%'; meal.style.width = (at(LUNCH.f)-at(LUNCH.s))+'%';
   meal.title = `점심시간 ${clockText(LUNCH.s)}~${clockText(LUNCH.f)}`; track.append(meal);
   const over = el('div','over'); over.style.left = at(OFFWORK)+'%';
-  const off = el('div','offmark','🏠'); off.style.left = at(OFFWORK)+'%'; off.title = `퇴근 시간 ${clockText(OFFWORK)}`;
+  const off = el('div','offmark'); off.append(icon('home')); off.style.left = at(OFFWORK)+'%'; off.title = `퇴근 시간 ${clockText(OFFWORK)}`;
   track.append(over, off);
   for (const {e, st} of timed){
     const b = el('div','block '+st.kind); b.style.left = at(st.s)+'%'; b.style.width = (at(st.f)-at(st.s))+'%';
@@ -2563,9 +2587,21 @@ function renderEvents(){
     const mark = () => { box.append(el('div','nowline',`지금 ${clockText(now)}`)); marked = true; };
     const rows = n === 0 ? [...items, {lunch:true, st:{s:LUNCH.s}}, {off:true, st:{s:OFFWORK}}]
       .sort((a,b) => (a.st.s ?? -1) - (b.st.s ?? -1)) : items;
+    // 시간이 겹치는 일정(최대 3개)은 한 줄에 나란히
+    let lastEnd = -1, run = [];
+    const flush = () => { if (run.length > 1) run.forEach(r => { r.cols = run.length; r.first = r === run[0]; }); run = []; };
+    for (const x of rows) {
+      if (!x.e || x.st.s === undefined) { flush(); lastEnd = -1; continue; }
+      if (run.length && (x.st.s >= lastEnd || run.length >= 3)) { flush(); lastEnd = -1; }
+      run.push(x); lastEnd = Math.max(lastEnd, x.st.f);
+    }
+    flush();
+    let wrap = null;
     for (const x of rows){
       const {e, st} = x;
       if (n === 0 && !marked && st.s !== undefined && st.s > now) mark();
+      if (x.cols && x.first) { wrap = el('div','evgroup'); wrap.style.setProperty('--cols', x.cols); wrap.dataset.s = st.s; box.append(wrap); }
+      if (!x.cols) wrap = null;
       if (x.lunch) { box.append(lunchRow(now)); continue; }
       if (x.off) { box.append(offRow(now)); continue; }
       const isNext = upcoming && n === 0 && e.id === upcoming.e.id;
@@ -2582,7 +2618,8 @@ function renderEvents(){
       row.append(el('time','',st.shown), el('span','orbit'), body, eventCheck(e));
       const full = `${label(day)} ${st.shown}${e.endTime && st.shown === e.time ? '~' + e.endTime : ''} ${e.title}${e.place ? ` (${e.place})` : ''}`;
       onMenu(row, () => [['시간과 제목 복사', () => copy(full)], ['제목 복사', () => copy(e.title)], '-', ...itemMenu(e, 'event')]);
-      box.append(row);
+      if (wrap) row.style.marginTop = Math.min(90, Math.max(0, (st.s - Number(wrap.dataset.s)) * 1.2)) + 'px';   // 늦게 시작하는 일정은 그만큼 아래에서
+      (wrap || box).append(row);
     }
     if (n === 0 && !marked) mark();
   };
@@ -2839,6 +2876,7 @@ function renderRequests(){
       remember('closedCards', [...closedCards]);
     });
     onMenu(sum, () => requestMenu(r));
+    card.addEventListener('contextmenu', ev => { if (!ev.defaultPrevented) showMenu(ev, requestMenu(r)); });   // 빈 곳·메모·폴더 줄에서도
     sortable(card, 'request', r.id, sum);
     if (r.tasks?.length) {
       markLink(card, r.id);
@@ -5079,7 +5117,7 @@ const recordItems = n => [['기록 수정', () => editNote(n)], ['기록 삭제'
 const recordMenu = n => {
   const closed = noteClosed(n);
   return [['수정', () => editNote(n)], ...(closed ? [] : [[n.pinned ? '고정 해제' : '상단에 고정', () => pinNote(n)]]),
-    [closed ? '다시 열기' : '종료 처리 (보관함으로)', () => closeNote(n)], '-', ['메일로 보내기', () => mailNote(n)], ['메일 본문 복사', () => copy(noteText(n), '본문을 복사했어요. 메일에 붙여넣으세요.')],
+    [closed ? '다시 열기' : '종료 처리 (보관함으로)', () => closeNote(n)], '-', ...(IS_TAB ? [['메일로 보내기', () => mailNote(n)]] : []), ['메일 본문 복사', () => copy(noteText(n), '본문을 복사했어요. 메일에 붙여넣으세요.')],
     ...seriesItems(n), '-', ['삭제', () => removeNote(n), 'danger']];
 };
 // 줄 앞의 들여쓰기·글머리표·체크박스를 뺀 글
@@ -5150,7 +5188,7 @@ function noteCard(n){
     }
   }
   const foot = el('div','nfoot');
-  foot.append(button('btn', '메일로 보내기', () => mailNote(n)), button('btn', '메일 본문 복사', () => copy(noteText(n), '본문을 복사했어요. 메일에 붙여넣으세요.')),
+  foot.append(...(IS_TAB ? [button('btn', '메일로 보내기', () => mailNote(n))] : []), button('btn', '메일 본문 복사', () => copy(noteText(n), '본문을 복사했어요. 메일에 붙여넣으세요.')),
     button('btn', '삭제', () => removeNote(n)), button('btn', closed ? '다시 열기' : '종료 처리', () => closeNote(n)), button('btn primary', '수정', () => editNote(n)));
   body.append(foot); card.append(body);
   return card;
@@ -6493,9 +6531,7 @@ function quoteOn(d){
 function showAlarm(){
   const now = new Date(), info = alarmInfo();
   const rows = alarmsOn(now).map(x => { const box = el('div'); box.append(el('b','', `🎉 ${x.title}`)); if (x.message) box.append(el('p','', x.message)); return box; });
-  const quote = info.daily ? quoteOn(now) : '';
   $('alarmHead').textContent = greeting();
-  if (quote) rows.push(el('div','quote', quote));
   if (!rows.length) return false;
   $('alarmList').replaceChildren(...rows);
   if (!$('alarmDlg').open) $('alarmDlg').showModal();
@@ -6530,14 +6566,14 @@ function drawAlRows(){
 }
 function fillAlOptions(){
   const info = alarmInfo();
-  $('alDaily').checked = info.daily; $('alTime').value = info.time; $('alQuotes').value = info.quotes ?? QUOTES; $('alHolidays').value = info.holidays || '';
+  $('alTime').value = info.time; $('alQuotes').value = info.quotes ?? QUOTES; $('alHolidays').value = info.holidays || '';
 }
-const saveAlOptions = () => act('alarm-meta', {action: 'options', daily: $('alDaily').checked, time: $('alTime').value,
+const saveAlOptions = () => act('alarm-meta', {action: 'options', daily: false, time: $('alTime').value,
   quotes: $('alQuotes').value.trim() && $('alQuotes').value !== QUOTES ? $('alQuotes').value : null,
   holidays: $('alHolidays').value});
-for (const id of ['alDaily','alTime','alQuotes','alHolidays']) $(id).onchange = saveAlOptions;
+for (const id of ['alTime','alQuotes','alHolidays']) $(id).onchange = saveAlOptions;
 $('alReset').onclick = async () => { $('alQuotes').value = QUOTES; if (await saveAlOptions()) toast('처음 목록으로 바꿨어요.'); };
-$('alTest').onclick = () => { if (!showAlarm()) toast('오늘 띄울 알림이 없어요.'); };
+$('alTest').onclick = () => { if (!showAlarm()) toast('오늘 띄울 알림이 없어요. (문구는 좌상단에만 나와요)'); };
 $('alNew').onclick = () => { clearAlForm(); $('alTitle').focus(); };
 $('alForm').onsubmit = async ev => {
   ev.preventDefault();
@@ -6786,6 +6822,22 @@ setInterval(()=>{ if (!still.matches && !document.hidden) draw(performance.now()
 addEventListener('resize', ()=>{ makeStars(); draw(performance.now()); });
 
 // ---------------------------------------------------------------- 시계
+// 일정 시작 15분 전에 화면 알림 (일정마다 한 번)
+function checkSoon(){
+  if (!data?.connected || !data.events) return;
+  const today = iso(new Date()), now = nowMin(), seen = keep('soonShown', {});
+  for (const k of Object.keys(seen)) if (!k.startsWith(today)) delete seen[k];
+  for (const e of data.events) {
+    if (e.start !== today || !e.time || gone(e.id) || finished.has(e.id)) continue;
+    const left = toMin(e.time) - now, key = `${today}|${e.id}|${e.time}`;
+    if (left > 0 && left <= 15 && !seen[key]) {
+      seen[key] = 1; remember('soonShown', seen);
+      toast(`⏰ ${left}분 후 ${e.time} ${e.title}${e.place ? ` (${e.place})` : ''}`, 20000);
+      try { document.title = `⏰ ${left}분 후 · ${e.title}`; } catch {}
+      break;
+    }
+  }
+}
 function tick(){
   const n = new Date(), today = iso(n);
   $('date').textContent = `${n.getFullYear()}.${pad(n.getMonth()+1)}.${pad(n.getDate())} (${week[n.getDay()]})`;
@@ -6793,7 +6845,7 @@ function tick(){
   renderLunch();
   const saying = quoteOn(n);
   if ($('saying').textContent !== saying) $('saying').textContent = saying;
-  checkAlarm();
+  checkAlarm(); checkSoon();
   const stamp = today + clockText(nowMin());
   if (shownDay && shownDay !== stamp && !dragging && !stopped) {
     renderEvents();
