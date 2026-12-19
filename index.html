@@ -511,6 +511,7 @@
   .soon{position:fixed;z-index:200;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,92vw);padding:28px 30px;border-radius:18px;background:#2a1a12;border:3px solid #ffb27a;color:#fff;text-align:center;box-shadow:0 0 0 9999px rgba(0,0,0,.55),0 0 50px #ff9a55;animation:soonblink 1s ease-in-out infinite}
   .soonhead{font-size:26px;font-weight:700;margin-bottom:14px}
   .soonrow{font-size:24px;margin:8px 0}
+  .soonrow small{display:block;font-size:14px;color:#d9c2b0;margin-top:2px}
   .soonrow b{display:block;font-size:30px;color:#ffd27a}
   .soon .btn{margin-top:18px;font-size:22px;padding:10px 54px}
   @keyframes soonblink{0%,100%{border-color:#ffb27a;box-shadow:0 0 0 9999px rgba(0,0,0,.55),0 0 50px #ff9a55}50%{border-color:#fff;background:#4a2412;box-shadow:0 0 0 9999px rgba(40,0,0,.7),0 0 90px #ff5a3a}}
@@ -6830,7 +6831,7 @@ addEventListener('resize', ()=>{ makeStars(); draw(performance.now()); });
 
 // ---------------------------------------------------------------- 시계
 // 크게 깜빡이는 알림. 확인을 눌러야 사라짐
-function soonAlert(when, title){
+function soonAlert(when, title, from){
   let box = $('soonBox');
   if (!box) {
     box = el('div','soon'); box.id = 'soonBox'; box.setAttribute('role','alertdialog');
@@ -6838,10 +6839,11 @@ function soonAlert(when, title){
     box.append(el('div','soonhead','⏰ 곧 시작하는 일정'), el('div','soonlist'), ok);
     document.body.append(box); ok.focus();
   }
-  const row = el('div','soonrow'); row.append(el('b','',when), el('span','',title));
+  const row = el('div','soonrow'); row.append(el('b','',when), el('span','',title)); if (from) row.append(el('small','',from));
   box.querySelector('.soonlist').append(row);
 }
 // 일정 시작 15분 전에 화면 알림 (일정마다 한 번)
+const soonDone = new Set();   // 저장이 막혀 있어도 같은 알림이 되풀이되지 않게
 function checkSoon(){
   if (!data?.connected || !data.events) return;
   const today = iso(new Date()), now = nowMin(), seen = keep('soonShown', {});
@@ -6849,9 +6851,9 @@ function checkSoon(){
   for (const e of data.events) {
     if (e.start !== today || !e.time || gone(e.id) || finished.has(e.id)) continue;
     const left = toMin(e.time) - now, key = `${today}|${e.id}|${e.time}`;
-    if (left > 0 && left <= 15 && !seen[key]) {
-      seen[key] = 1; remember('soonShown', seen);
-      soonAlert(`${left}분 후 ${e.time}`, e.title + (e.place ? ` (${e.place})` : ''));
+    if (left > 0 && left <= 15 && !seen[key] && !soonDone.has(key)) {
+      soonDone.add(key); seen[key] = 1; remember('soonShown', seen);
+      soonAlert(`${left}분 후 ${e.time}`, e.title + (e.place ? ` (${e.place})` : ''), `${label(e.start)} · ${e.list || ''}`);
       try { document.title = `⏰ ${left}분 후 · ${e.title}`; } catch {}
       break;
     }
