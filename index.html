@@ -508,6 +508,13 @@
   .mealrow{display:flex;align-items:center;gap:7px;width:fit-content;max-width:calc(100% - 20px);margin:4px auto;font-size:13px;color:#ffe3d2;background:rgba(255,160,130,.13);border:1px dashed rgba(255,182,150,.55);border-radius:99px;padding:2px 14px}
   .mealrow.past{opacity:.55}
   .ico{display:inline-flex;align-items:center}
+  .soon{position:fixed;z-index:200;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,92vw);padding:28px 30px;border-radius:18px;background:#2a1a12;border:3px solid #ffb27a;color:#fff;text-align:center;box-shadow:0 0 0 9999px rgba(0,0,0,.55),0 0 50px #ff9a55;animation:soonblink 1s ease-in-out infinite}
+  .soonhead{font-size:26px;font-weight:700;margin-bottom:14px}
+  .soonrow{font-size:24px;margin:8px 0}
+  .soonrow b{display:block;font-size:30px;color:#ffd27a}
+  .soon .btn{margin-top:18px;font-size:22px;padding:10px 54px}
+  @keyframes soonblink{0%,100%{border-color:#ffb27a;box-shadow:0 0 0 9999px rgba(0,0,0,.55),0 0 50px #ff9a55}50%{border-color:#fff;background:#4a2412;box-shadow:0 0 0 9999px rgba(40,0,0,.7),0 0 90px #ff5a3a}}
+  @media (prefers-reduced-motion:reduce){.soon{animation:none}}
   .ico svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   .meal .ico svg,.offmark .ico svg{width:13px;height:13px}
   .mealrow{margin:1px auto;padding:0 10px;font-size:11.5px;line-height:1.4;gap:5px;border-width:1px}
@@ -6822,6 +6829,18 @@ setInterval(()=>{ if (!still.matches && !document.hidden) draw(performance.now()
 addEventListener('resize', ()=>{ makeStars(); draw(performance.now()); });
 
 // ---------------------------------------------------------------- 시계
+// 크게 깜빡이는 알림. 확인을 눌러야 사라짐
+function soonAlert(when, title){
+  let box = $('soonBox');
+  if (!box) {
+    box = el('div','soon'); box.id = 'soonBox'; box.setAttribute('role','alertdialog');
+    const ok = button('btn primary', '확인', () => { box.remove(); document.title = '업무관리'; }); ok.id = 'soonOk';
+    box.append(el('div','soonhead','⏰ 곧 시작하는 일정'), el('div','soonlist'), ok);
+    document.body.append(box); ok.focus();
+  }
+  const row = el('div','soonrow'); row.append(el('b','',when), el('span','',title));
+  box.querySelector('.soonlist').append(row);
+}
 // 일정 시작 15분 전에 화면 알림 (일정마다 한 번)
 function checkSoon(){
   if (!data?.connected || !data.events) return;
@@ -6832,7 +6851,7 @@ function checkSoon(){
     const left = toMin(e.time) - now, key = `${today}|${e.id}|${e.time}`;
     if (left > 0 && left <= 15 && !seen[key]) {
       seen[key] = 1; remember('soonShown', seen);
-      toast(`⏰ ${left}분 후 ${e.time} ${e.title}${e.place ? ` (${e.place})` : ''}`, 20000);
+      soonAlert(`${left}분 후 ${e.time}`, e.title + (e.place ? ` (${e.place})` : ''));
       try { document.title = `⏰ ${left}분 후 · ${e.title}`; } catch {}
       break;
     }
