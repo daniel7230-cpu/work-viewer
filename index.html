@@ -989,9 +989,36 @@
     --bg:#f3f4f8!important;--ink:#161a26!important;--ink2:#434a5e!important;--muted:#788095!important;
     --panel:#fff!important;--solid:#fff!important;--field:#f2f4f9!important;
     --line:rgba(22,30,60,.08)!important;--line2:rgba(22,30,60,.17)!important;--hover:rgba(74,95,224,.07)!important;
-    --a:#4a5fe0!important;--b:#2f7de1!important;--planet:#4a5fe0!important;--red:#e0414a!important;--ok:#1f9d6b!important;--warn:#e19a00!important}
+    --a:#5a55e8!important;--b:#1b97e6!important;--planet:#5a55e8!important;--red:#e0414a!important;--ok:#1f9d6b!important;--warn:#e19a00!important}
   :root[data-theme="modern"] .sky{display:none}
-  :root[data-theme="modern"] body{background:radial-gradient(900px 420px at 8% -8%,rgba(74,95,224,.11),transparent 62%),radial-gradient(700px 380px at 96% 4%,rgba(47,125,225,.08),transparent 60%),var(--bg) fixed}
+  :root[data-theme="modern"] body{background:radial-gradient(900px 480px at 6% -10%,rgba(124,92,255,.22),transparent 62%),radial-gradient(760px 420px at 98% 2%,rgba(0,170,255,.18),transparent 60%),radial-gradient(800px 460px at 100% 105%,rgba(255,138,106,.18),transparent 62%),radial-gradient(700px 420px at 0% 108%,rgba(34,200,160,.15),transparent 62%),var(--bg) fixed}
+  /* 숫자 카드마다 다른 색 */
+  :root[data-theme="modern"] .stats .stat{--t:#5a55e8;background:linear-gradient(135deg,color-mix(in srgb,var(--t) 13%,#fff),#fff 72%);border-color:color-mix(in srgb,var(--t) 22%,transparent)}
+  :root[data-theme="modern"] .stats .stat b{color:var(--t)}
+  :root[data-theme="modern"] .stats .stat:nth-child(1){--t:#e0414a}
+  :root[data-theme="modern"] .stats .stat:nth-child(2){--t:#5a55e8}
+  :root[data-theme="modern"] .stats .stat:nth-child(3){--t:#1b97e6}
+  :root[data-theme="modern"] .stats .stat:nth-child(4){--t:#16a784}
+  :root[data-theme="modern"] .stats .stat:nth-child(5){--t:#e8890c}
+  :root[data-theme="modern"] .stats .stat:nth-child(6){--t:#a24fe0}
+  :root[data-theme="modern"] .stats .stat.late b{color:var(--t)}
+  /* 칸 머리마다 다른 색 */
+  :root[data-theme="modern"] .card[data-col]{--t:#5a55e8}
+  :root[data-theme="modern"] .card[data-col="events"]{--t:#1b97e6}
+  :root[data-theme="modern"] .card[data-col="tasks"]{--t:#5a55e8}
+  :root[data-theme="modern"] .card[data-col="requests"]{--t:#e8890c}
+  :root[data-theme="modern"] .card[data-col="calendar"]{--t:#16a784}
+  :root[data-theme="modern"] .card[data-col] .head{background:linear-gradient(90deg,color-mix(in srgb,var(--t) 14%,#fff),#fff 78%);border-radius:16px 16px 0 0;box-shadow:inset 0 3px 0 var(--t)}
+  :root[data-theme="modern"] .card[data-col] .head i{background:var(--t);box-shadow:0 0 0 4px color-mix(in srgb,var(--t) 20%,transparent)}
+  :root[data-theme="modern"] .isscard .head{background:linear-gradient(90deg,color-mix(in srgb,var(--a) 12%,#fff),#fff 78%);border-radius:16px 16px 0 0;box-shadow:inset 0 3px 0 var(--a)}
+  :root[data-theme="modern"] .tab[aria-current]{background:linear-gradient(135deg,#7a5cf5,#2f8cf0);border-color:transparent;color:#fff;box-shadow:0 6px 16px -6px rgba(90,85,232,.6)}
+  :root[data-theme="modern"] .btn.primary{background:linear-gradient(135deg,#7a5cf5,#2f8cf0);border-color:transparent;box-shadow:0 6px 16px -8px rgba(90,85,232,.7)}
+  :root[data-theme="modern"] .btn.primary:hover{background:linear-gradient(135deg,#6b4de8,#237fe6);color:#fff}
+  :root[data-theme="modern"] .tagbar .dtag{background:#f0eeff;color:#4a3fd1;border-color:#dcd8ff}
+  :root[data-theme="modern"] .tagbar .dtag[aria-pressed="true"]{background:#5a55e8;color:#fff;border-color:#5a55e8}
+  :root[data-theme="modern"] input[type=checkbox]{accent-color:var(--a)}
+  :root[data-theme="modern"] .ev.next{background:linear-gradient(90deg,color-mix(in srgb,var(--b) 14%,#fff),#fff)}
+  :root[data-theme="modern"] .btmini,:root[data-theme="modern"] .btitem{background:linear-gradient(135deg,color-mix(in srgb,var(--a) 7%,#fff),#fff)}
   :root[data-theme="modern"] .glass{border-radius:16px;backdrop-filter:none;-webkit-backdrop-filter:none;background:#fff;border:1px solid var(--line);box-shadow:0 1px 2px rgba(16,24,40,.04),0 12px 32px -14px rgba(16,24,40,.16)}
   :root[data-theme="modern"] .glass::before,:root[data-theme="modern"] .glass::after{display:none}
   :root[data-theme="modern"] h1{font-weight:700;letter-spacing:-.01em}
@@ -1039,6 +1066,64 @@
   :root[data-theme="modern"] .bblk{box-shadow:0 2px 8px rgba(16,24,40,.12);background:color-mix(in srgb,var(--b) 14%,#fff)}
   :root[data-theme="modern"] .bcol.today,:root[data-theme="modern"] .bcbody.dayone .bcol.today{background-color:color-mix(in srgb,var(--a) 6%,#fff)}
   :root[data-theme="modern"] .bcbody.dayone .bcol{background-color:#fafbfd}
+
+  /* ---------- 모던 다크: 같은 모양, 어두운 바탕 ---------- */
+  :root[data-theme="mdark"]{color-scheme:dark;
+    --bg:#0d1020!important;--ink:#eef0fb!important;--ink2:#c3c8e0!important;--muted:#8a91b0!important;
+    --panel:#161a30!important;--solid:#161a30!important;--field:#10142a!important;
+    --line:rgba(255,255,255,.08)!important;--line2:rgba(255,255,255,.18)!important;--hover:rgba(130,120,255,.13)!important;
+    --a:#8b86ff!important;--b:#4db4ff!important;--planet:#8b86ff!important;--red:#ff6b78!important;--ok:#3ddba9!important;--warn:#ffb340!important}
+  :root[data-theme="mdark"] .tagbar .dtag{background:#262a4a;color:#c6c3ff;border-color:#3a3f6e}
+  :root[data-theme="mdark"] .tagbar .dtag[aria-pressed="true"]{background:#7a74f5;color:#fff;border-color:#7a74f5}
+  :root[data-theme="mdark"] dialog{box-shadow:0 30px 80px -20px rgba(0,0,0,.7)}
+  :root[data-theme="mdark"] .sky{display:none}
+  :root[data-theme="mdark"] body{background:radial-gradient(900px 480px at 6% -10%,rgba(124,92,255,.26),transparent 62%),radial-gradient(760px 420px at 98% 2%,rgba(0,150,255,.18),transparent 60%),radial-gradient(800px 460px at 100% 105%,rgba(255,110,90,.14),transparent 62%),radial-gradient(700px 420px at 0% 108%,rgba(34,200,160,.12),transparent 62%),var(--bg) fixed}
+  /* 숫자 카드마다 다른 색 */
+  :root[data-theme="mdark"] .stats .stat{--t:#8b86ff;background:linear-gradient(135deg,color-mix(in srgb,var(--t) 22%,var(--solid)),var(--solid) 72%);border-color:color-mix(in srgb,var(--t) 22%,transparent)}
+  :root[data-theme="mdark"] .stats .stat b{color:var(--t)}
+  :root[data-theme="mdark"] .stats .stat:nth-child(1){--t:#ff6b78}
+  :root[data-theme="mdark"] .stats .stat:nth-child(2){--t:#8b86ff}
+  :root[data-theme="mdark"] .stats .stat:nth-child(3){--t:#4db4ff}
+  :root[data-theme="mdark"] .stats .stat:nth-child(4){--t:#3ddba9}
+  :root[data-theme="mdark"] .stats .stat:nth-child(5){--t:#ffb340}
+  :root[data-theme="mdark"] .stats .stat:nth-child(6){--t:#c58bff}
+  :root[data-theme="mdark"] .stats .stat.late b{color:var(--t)}
+  /* 칸 머리마다 다른 색 */
+  :root[data-theme="mdark"] .card[data-col]{--t:#8b86ff}
+  :root[data-theme="mdark"] .card[data-col="events"]{--t:#4db4ff}
+  :root[data-theme="mdark"] .card[data-col="tasks"]{--t:#8b86ff}
+  :root[data-theme="mdark"] .card[data-col="requests"]{--t:#ffb340}
+  :root[data-theme="mdark"] .card[data-col="calendar"]{--t:#3ddba9}
+  :root[data-theme="mdark"] .card[data-col] .head{background:linear-gradient(90deg,color-mix(in srgb,var(--t) 20%,var(--solid)),var(--solid) 78%);border-radius:16px 16px 0 0;box-shadow:inset 0 3px 0 var(--t)}
+  :root[data-theme="mdark"] .card[data-col] .head i{background:var(--t);box-shadow:0 0 0 4px color-mix(in srgb,var(--t) 20%,transparent)}
+  :root[data-theme="mdark"] .isscard .head{background:linear-gradient(90deg,color-mix(in srgb,var(--a) 12%,var(--solid)),var(--solid) 78%);border-radius:16px 16px 0 0;box-shadow:inset 0 3px 0 var(--a)}
+  :root[data-theme="mdark"] .tab[aria-current]{background:linear-gradient(135deg,#7a5cf5,#2f8cf0);border-color:transparent;color:#fff;box-shadow:0 6px 16px -6px rgba(90,85,232,.6)}
+  :root[data-theme="mdark"] .btn.primary{background:linear-gradient(135deg,#7a5cf5,#2f8cf0);border-color:transparent;box-shadow:0 6px 16px -8px rgba(90,85,232,.7)}
+  :root[data-theme="mdark"] .btn.primary:hover{background:linear-gradient(135deg,#6b4de8,#237fe6);color:#fff}
+  :root[data-theme="mdark"] input[type=checkbox]{accent-color:var(--a)}
+  :root[data-theme="mdark"] .ev.next{background:linear-gradient(90deg,color-mix(in srgb,var(--b) 14%,var(--solid)),var(--solid))}
+  :root[data-theme="mdark"] .btmini,:root[data-theme="mdark"] .btitem{background:linear-gradient(135deg,color-mix(in srgb,var(--a) 7%,var(--solid)),var(--solid))}
+  :root[data-theme="mdark"] .glass{border-radius:16px;backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--solid);border:1px solid var(--line);box-shadow:0 1px 2px rgba(0,0,0,.25),0 12px 32px -14px rgba(0,0,0,.45)}
+  :root[data-theme="mdark"] .glass::before,:root[data-theme="mdark"] .glass::after{display:none}
+  :root[data-theme="mdark"] h1{font-weight:700;letter-spacing:-.01em}
+  :root[data-theme="mdark"] .eyebrow{letter-spacing:.3em;color:var(--a)}
+  :root[data-theme="mdark"] .clock{background:none;color:var(--ink);font-weight:500;letter-spacing:.02em;padding:4px 8px}
+  :root[data-theme="mdark"] .clock small{color:var(--muted)}
+  :root[data-theme="mdark"] .date{color:var(--ink2);letter-spacing:.06em}
+  :root[data-theme="mdark"] .btn{background:var(--solid);border-color:var(--line2);color:var(--ink2);box-shadow:0 1px 1px rgba(0,0,0,.25)}
+  :root[data-theme="mdark"] .btn:hover{background:var(--hover);border-color:var(--a);color:var(--a)}
+  :root[data-theme="mdark"] .btn.primary{background:var(--a);border-color:var(--a);color:#fff}
+  :root[data-theme="mdark"] .btn.primary:hover{background:color-mix(in srgb,var(--a) 88%,#000);color:#fff}
+  :root[data-theme="mdark"] .stat b{font-weight:300;text-shadow:none;color:var(--ink)}
+  :root[data-theme="mdark"] .stat.late b{color:var(--red);text-shadow:none}
+  :root[data-theme="mdark"] .stat small,:root[data-theme="mdark"] .head small{letter-spacing:.2em}
+  :root[data-theme="mdark"] .head{border-bottom-color:var(--line)}
+  :root[data-theme="mdark"] .head h2{letter-spacing:-.01em}
+  :root[data-theme="mdark"] .ev.next .orbit::after{background:var(--solid);border-color:var(--a);box-shadow:0 0 0 4px color-mix(in srgb,var(--a) 20%,transparent)}
+  :root[data-theme="mdark"] dialog{border-radius:16px;border-color:var(--line);box-shadow:0 30px 80px -20px rgba(16,24,40,.35)}
+  :root[data-theme="mdark"] .bblk{box-shadow:0 2px 8px rgba(0,0,0,.4);background:color-mix(in srgb,var(--b) 14%,var(--solid))}
+  :root[data-theme="mdark"] .bcol.today,:root[data-theme="mdark"] .bcbody.dayone .bcol.today{background-color:color-mix(in srgb,var(--a) 6%,var(--solid))}
+  :root[data-theme="mdark"] .bcbody.dayone .bcol{background-color:#fafbfd}
 </style>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
@@ -1690,7 +1775,7 @@
 
   <section data-pane="common">
     <h4>화면 테마</h4>
-    <label>테마<select id="setTheme"><option value="modern">모던 (밝고 깔끔)</option><option value="">우주 화면</option><option value="gray">회색톤 (우주 배경 + 회색 칸)</option><option value="plain">우주 빼고 회색톤</option><option value="arc">아크 HUD</option></select></label>
+    <label>테마<select id="setTheme"><option value="modern">모던 (밝고 깔끔)</option><option value="mdark">모던 다크</option><option value="auto">자동 (윈도우 설정 따라감)</option><option value="">우주 화면</option><option value="gray">회색톤 (우주 배경 + 회색 칸)</option><option value="plain">우주 빼고 회색톤</option><option value="arc">아크 HUD</option></select></label>
     <h4>자료 저장과 백업</h4>
     <label>추가 백업 폴더 (선택, 회사 규정이 허용하는 위치)<input type="text" id="setBackup"></label>
     <p>저장 위치: <span id="dataDir"></span><br>이 안의 backup 폴더에 자동으로 백업해요. 프로그램 폴더를 바꿔도 저장 내용은 유지돼요.</p>
@@ -1851,7 +1936,10 @@ const toMin = s => { const [h,m] = s.split(':').map(Number); return h*60 + m; };
 const span = m => (m >= 60 ? `${Math.floor(m/60)}시간` : '') + (m >= 60 && m%60 ? ' ' : '') + (m%60 || m < 60 ? `${m%60}분` : '');
 const keep = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
 const remember = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
-const applyTheme = name => { document.documentElement.dataset.theme = name; };
+const darkNow = matchMedia('(prefers-color-scheme: dark)');
+let themeName = '';
+const applyTheme = name => { themeName = name; document.documentElement.dataset.theme = name === 'auto' ? (darkNow.matches ? 'mdark' : 'modern') : name; };
+darkNow.addEventListener('change', () => { if (themeName === 'auto') applyTheme('auto'); });
 applyTheme(keep('theme', 'modern'));
 
 function el(tag, cls, text){
