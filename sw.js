@@ -1,5 +1,5 @@
 // 앱 파일만 저장합니다(자료는 여기에 들어가지 않음). 새 파일을 먼저 받고, 인터넷이 없으면 저장해 둔 것을 씁니다.
-const NAME = 'ops-tab-76557c1b56';
+const NAME = 'ops-tab-11a88dff66';
 const FILES = ['./', 'index.html', 'tablet.js', 'worker.js', 'boot.py', 'app.py', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 const PYTHON = 'https://cdn.jsdelivr.net/pyodide/';
 self.addEventListener('install', event => {
