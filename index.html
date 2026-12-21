@@ -1836,6 +1836,7 @@
     <p id="gcalState">연결 안 됨</p>
     <p>구글 캘린더의 "비공개 주소(iCal 형식)"를 붙여 넣으면 그 일정을 일정 칸과 달력에 보여 줘요. 보기만 하고, 고치거나 올리지 않고 일정앱으로도 보내지 않아요. 이 PC에서 구글 캘린더(calendar.google.com)로만 접속해요. 이 주소는 아는 사람 누구나 일정을 볼 수 있는 비밀 주소라서 채팅·메일에 적지 마세요. 회사 일정이면 회사 규정을 확인한 뒤 쓰세요.</p>
     <label>비공개 주소 (구글 캘린더 설정 → 캘린더 통합 → 비공개 주소)<input type="password" id="gcalUrl" autocomplete="off" spellcheck="false"></label>
+    <p id="gcalMsg" class="error" role="status" style="margin:6px 0" hidden></p>
     <div class="actions"><button class="btn" type="button" id="gcalOff">끄기</button><button class="btn" type="button" id="gcalNow">지금 읽기</button><button class="btn primary" type="button" id="gcalSave">저장하고 읽기</button></div>
     <h4>자료 접수</h4>
     <label>자료 저장 기본 위치 (요청별 폴더를 만드는 곳)<input type="text" id="setRoot"></label>
@@ -1920,7 +1921,7 @@
 const SESSION = 'tablet';
 const IS_TAB = SESSION === 'tablet';
 if (IS_TAB) document.head.append(Object.assign(document.createElement('style'), {textContent: '.tab-only{display:revert!important}'}));   // 메일로 보내기는 태블릿에서만
-const PAGE_VERSION = 'e36ad50fdd58';
+const PAGE_VERSION = '25fcea6e5b8f';
 // 이전 프로그램이 켜진 채 새 화면 파일만 읽힌 경우
 const staleText = () => store && store.version !== PAGE_VERSION
   ? '이전 버전 프로그램이 아직 켜져 있어서 저장이 제대로 안 돼요. [설정] → [대시보드 프로그램 종료]를 누른 뒤, 새 폴더의 "대시보드 시작" 파일을 다시 실행하세요.'
@@ -6997,25 +6998,36 @@ $('syncReqSave').onclick = () => settingsAction(async () => {
 $('syncNow').onclick = () => remoteSync(true);
 // 구글 캘린더 (보기 전용)
 let gcalBusy = false;
+const gcalSay = (text, bad) => { const m = $('gcalMsg'); m.textContent = text; m.hidden = !text; m.style.color = bad ? '' : 'var(--ok, #1f9d6b)'; if (text) m.scrollIntoView({block: 'nearest'}); };
+const gcalDo = async (label, work) => {
+  gcalSay(label, false);
+  $('gcalSave').disabled = $('gcalNow').disabled = $('gcalOff').disabled = true;
+  try { return await work(); }
+  catch (e) { gcalSay(e.message, true); }
+  finally { $('gcalSave').disabled = $('gcalNow').disabled = $('gcalOff').disabled = false; }
+};
 async function gcalLoad(manual){
   if (gcalBusy || stopped || !store?.sync?.gcal?.on) return;
   gcalBusy = true;
-  try { await api('gcal-refresh', {}); await loadState(); await load(); if (manual) toast('구글 캘린더 일정을 읽었어요.'); }
-  catch (e) { if (manual) toast(e.message, 6000); }
+  try { await api('gcal-refresh', {}); await loadState(); await load(); if (manual) gcalSay('구글 캘린더 일정을 읽었어요.', false); }
+  catch (e) { if (manual) gcalSay(e.message, true); }
   finally { gcalBusy = false; drawSync(); }
 }
 if (IS_TAB) { $('gcalHead').hidden = true; for (let n = $('gcalHead').nextElementSibling; n && n.tagName !== 'H4'; n = n.nextElementSibling) n.hidden = true; }
-$('gcalSave').onclick = () => settingsAction(async () => {
+$('gcalSave').onclick = () => {
+  if (!$('gcalUrl').value.trim()) return gcalSay('비공개 주소를 붙여 넣어 주세요.', true);
   if (!store.sync.gcal.on && !confirm('구글 캘린더 일정을 이 PC에서 읽어 볼까요?\n이 PC가 구글 캘린더(calendar.google.com)에 접속해 일정을 읽기만 해요. 일정앱으로는 보내지 않아요.')) return;
-  const r = await api('gcal-set', {url: $('gcalUrl').value});
-  $('gcalUrl').value = ''; await loadState(); await load(); drawSync();
-  toast(`구글 캘린더 일정 ${r.found}건을 읽었어요.`);
-});
-$('gcalNow').onclick = () => gcalLoad(true);
-$('gcalOff').onclick = () => settingsAction(async () => {
+  return gcalDo('구글 캘린더에서 읽는 중… (회사 네트워크에 따라 1분 가까이 걸릴 수 있어요)', async () => {
+    const r = await api('gcal-set', {url: $('gcalUrl').value});
+    $('gcalUrl').value = ''; await loadState(); await load(); drawSync();
+    gcalSay(`일정 ${r.found}건을 읽었어요.${r.found ? '' : ' (오늘 기준 앞뒤 기간에 일정이 없거나, 선택한 캘린더가 비어 있어요)'}`, false);
+  });
+};
+$('gcalNow').onclick = () => gcalDo('읽는 중…', async () => { await api('gcal-refresh', {}); await loadState(); await load(); drawSync(); gcalSay('구글 캘린더 일정을 읽었어요.', false); });
+$('gcalOff').onclick = () => {
   if (!confirm('구글 캘린더 보기를 끌까요?\n저장된 주소와 읽어 둔 일정이 이 PC에서 지워져요. 구글 캘린더는 그대로예요.')) return;
-  await api('gcal-clear', {}); await loadState(); await load(); drawSync(); toast('구글 캘린더 보기를 껐어요.');
-});
+  return gcalDo('끄는 중…', async () => { await api('gcal-clear', {}); await loadState(); await load(); drawSync(); gcalSay('구글 캘린더 보기를 껐어요.', false); });
+};
 setInterval(() => gcalLoad(false), 15 * 60 * 1000);
 setTimeout(() => gcalLoad(false), 6000);
 $('syncOff').onclick = () => settingsAction(async () => {

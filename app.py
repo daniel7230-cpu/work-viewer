@@ -5555,7 +5555,13 @@ def gcal_refresh(body=None):
     url = read_gcal_url()
     if not url:
         raise AppError("구글 캘린더 주소가 등록돼 있지 않아요. 설정에서 등록해 주세요.")
-    rows = gcal_build(gcal_fetch(url))
+    try:
+        rows = gcal_build(gcal_fetch(url))
+    except AppError as error:       # 자동으로 읽다 실패한 이유를 설정 화면에 남김
+        config = load_config()
+        config.update(gcal_note="읽지 못함: " + str(error)[:120])
+        save_config(config)
+        raise
     stamp = datetime.now().strftime("%m/%d %H:%M")
     DATA.mkdir(parents=True, exist_ok=True)
     tmp = DATA / "gcal.tmp"
