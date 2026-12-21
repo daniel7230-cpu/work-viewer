@@ -100,6 +100,8 @@ def default_config():
         "sync_on": False,     # 할 일·일정을 일정앱과 맞출지
         "sync_task_list": "✅Todo", "sync_event_list": "📅일정", "sync_at": "", "sync_note": "",
         "equip_sync": False,  # 장비 일정을 일정앱과 맞출지
+        "sync_request_on": False,            # 자료 접수 현황(요청 이름·기한·업체 이름·접수 여부만)을 일정앱과 맞출지
+        "sync_request_list": "📥자료접수",
         "equip_list": None,   # 장비 일정을 올릴 목록. None = 이름이 🗓기자재 일정인 목록
         "equip_days": 30,     # 며칠 뒤 일정까지 새로 등록할지. 0 = 전체
         "issue_list": None,   # 이슈와 연동할 목록. None = 이름이 이슈/Issue인 목록
@@ -690,7 +692,7 @@ def request_action(body):
         if action == "duplicate":
             new_id = secrets.token_hex(6)
             put("request", new_id, {**item, "id": new_id, "title": (item["title"] + " (복사)")[:200],
-                                    "created": now_text(), "closed": "", "folder": "", "tasks": [],
+                                    "created": now_text(), "closed": "", "folder": "", "tasks": [], "rlink": None,
                                     "order": next_order(db, "request", top=True),
                                     "targets": [new_target(t["name"]) for t in item["targets"]]})
             return
@@ -5031,8 +5033,11 @@ def sync_now(body=None):
             raise AppError(f"일정앱에서 사라진 항목이 {len(plan['delete_local'])}건이라 맞추기를 멈췄어요. "
                            "목록 이름이나 계정이 맞는지 확인해 주세요.")
         if body and body.get("dry"):
-            return {"plan": summary}
+            return {"plan": {**summary, **request_sync(token, config, True)[0]}}
         stats = sync_apply(token, projects, plan)
+        asked, ask_errors = request_sync(token, config, False)
+        stats["errors"] += ask_errors
+        summary.update(asked)
         with LOCK:
             config = load_config()
             config.update(sync_at=datetime.now().strftime("%m/%d %H:%M"),
@@ -5048,7 +5053,8 @@ def sync_now(body=None):
 def sync_status():
     config = load_config()
     return {"connected": bool(read_token()), "on": bool(config["sync_on"]), "taskList": config["sync_task_list"],
-            "eventList": config["sync_event_list"], "at": config["sync_at"], "note": config["sync_note"]}
+            "eventList": config["sync_event_list"], "at": config["sync_at"], "note": config["sync_note"],
+            "requestOn": bool(config["sync_request_on"]), "requestList": config["sync_request_list"]}
 
 
 def sync_connect(body):
@@ -5085,6 +5091,177 @@ def sync_disconnect(body):
                     write_item(db, "todo", item["id"], unlinked(item))
             for tomb in all_items(db, "syncdel"):
                 write_item(db, "syncdel", tomb["id"], None)
+            for item in all_items(db, "request"):
+                if item.get("rlink"):
+                    write_item(db, "request", item["id"], {k: v for k, v in item.items() if k != "rlink"})
+    return sync_status()
+
+
+# ---------------------------------------------------------------- 자료 접수 현황 맞추기 (요청 이름·기한·업체 이름·접수 여부만)
+# 요청 하나 = 일정앱 목록의 할 일 하나, 업체 = 그 할 일의 체크 항목(체크 = 접수완료·해당없음).
+# 보내는 것: 요청 이름, 기한, 업체 이름, 접수 여부. 비고·저장 폴더·업체별 메모·날짜는 보내지 않습니다.
+# 일정앱에서 바뀌는 것은 업체 체크뿐입니다. 이름·기한·업체 추가/삭제는 PC가 기준입니다.
+def request_view(item):
+    return {"title": item["title"], "due": item["due"],
+            "names": {t["name"]: t["status"] in (2, 3) for t in item["targets"]}}
+
+
+def request_project(token, config, projects):
+    name = plain(config["sync_request_list"])
+    match = [p for p in ticktick("GET", "/project", token) or [] if plain(p.get("name")) == name]
+    if not name or not match:
+        raise AppError(f"일정앱에 '{config['sync_request_list']}' 목록이 없어요. 일정앱에서 목록을 만들거나 설정에서 이름을 확인해 주세요.")
+    if match[0]["id"] in projects.values():
+        raise AppError("자료 접수 목록은 할 일·일정 목록과 서로 다른 목록이어야 해요.")
+    return match[0]["id"]
+
+
+def request_body(view, project, token, base=None):
+    shown = {"title": view["title"], "date": view["due"], "endDate": view["due"], "start": "", "end": "",
+             "important": False, "place": "", "memo": ""}
+    body = remote_body(shown, "task", project, token, base)
+    body["content"] = (base or {}).get("content", "")       # 일정앱에서 적은 메모·중요 표시는 그대로 둠
+    body["priority"] = (base or {}).get("priority", 0)
+    old = {row.get("title"): row for row in (base or {}).get("items") or []}
+    rows = []
+    for number, (name, done) in enumerate(view["names"].items()):
+        row = {"title": name, "status": 1 if done else 0, "sortOrder": number}
+        if name in old and old[name].get("id"):
+            row["id"] = old[name]["id"]
+        rows.append(row)
+    body["items"] = rows
+    return body
+
+
+def request_sync(token, config, dry):
+    """(개수 요약, 오류 목록). 자료 접수 현황을 일정앱과 맞춤. dry 이면 계산만."""
+    empty = {"requestUp": 0, "requestPush": 0, "requestPull": 0, "requestEnd": 0}
+    if not config.get("sync_request_on"):
+        return empty, []
+    errors = []
+    try:
+        projects = sync_projects(token, config)
+        project = request_project(token, config, projects)
+        data = ticktick("GET", f"/project/{urllib.parse.quote(project, safe='')}/data", token) or {}
+    except AppError as error:
+        return empty, [str(error)]
+    remote = {t["id"]: t for t in data.get("tasks") or []}
+    with LOCK, database() as db:
+        items = all_items(db, "request")
+    new, push, local, finish, delete, forget = [], [], [], [], [], []
+    for item in items:
+        link = item.get("rlink")
+        if not link:
+            if not item.get("deleted") and not item.get("closed") and item["targets"]:
+                new.append(item)
+            continue
+        if link.get("off"):
+            continue
+        task = remote.get(link["t"])
+        if task is None:
+            try:
+                task = fetch_task(token, link["p"], link["t"])
+            except AppError as error:
+                errors.append(str(error))
+                continue
+        alive = task is not None and not task.get("deleted") and task.get("projectId", link["p"]) == link["p"]
+        if item.get("deleted"):
+            (delete if alive and task.get("status", 0) == 0 else forget).append((item, task))
+            continue
+        if item.get("closed"):
+            (finish if alive and task.get("status", 0) == 0 else forget).append((item, task))
+            continue
+        if not alive or task.get("status", 0) != 0:
+            forget.append((item, task))   # 일정앱에서 지웠거나 끝낸 요청은 다시 만들지 않음
+            continue
+        view, snap = request_view(item), link["snap"]
+        theirs = {row.get("title"): row.get("status", 0) == 1 for row in task.get("items") or []}
+        final, pushed, pulled = {}, False, False
+        for name, mine in view["names"].items():
+            before = snap["names"].get(name)
+            if name in theirs and before is not None and theirs[name] != before:
+                final[name] = theirs[name]    # 일정앱에서 체크를 바꿨으면 그쪽이 이김
+                pulled = pulled or theirs[name] != mine
+            else:
+                final[name] = mine
+                pushed = pushed or theirs.get(name) != mine
+        if view["title"] != snap["title"] or view["due"] != snap["due"] or set(theirs) != set(view["names"]):
+            pushed = True
+        if pushed or pulled or final != snap["names"]:
+            entry = {"item": item, "view": {**view, "names": final}, "task": task, "pull": pulled, "push": pushed}
+            (push if pushed else local).append(entry)
+    summary = {"requestUp": len(new), "requestPush": len(push), "requestPull": sum(1 for e in (*push, *local) if e["pull"]),
+               "requestEnd": len(finish) + len(delete)}
+    if dry:
+        return summary, errors
+    writes = {}
+    for item in new:
+        view = request_view(item)
+        try:
+            created = ticktick("POST", "/task", token, request_body(view, project, token)) or {}
+        except AppError as error:
+            errors.append(str(error))
+            continue
+        writes[item["id"]] = (item, {**item, "rlink": {"p": project, "t": created["id"], "snap": view}})
+    for entry in (*push, *local):
+        item, view, task = entry["item"], entry["view"], entry["task"]
+        if entry["push"]:
+            try:
+                ticktick("POST", f"/task/{task['id']}", token, request_body(view, item["rlink"]["p"], token, task))
+            except AppError as error:
+                errors.append(str(error))
+                continue
+        today = date.today().isoformat()
+        targets = []
+        for t in item["targets"]:
+            t = dict(t)
+            done = view["names"].get(t["name"], t["status"] in (2, 3))
+            if done and t["status"] not in (2, 3):
+                t.update(status=2, requestedAt=t["requestedAt"] or today, receivedAt=today)
+            elif not done and t["status"] in (2, 3):
+                t.update(status=1, requestedAt=t["requestedAt"] or today, receivedAt="")
+            targets.append(t)
+        writes[item["id"]] = (item, {**item, "targets": targets, "rlink": {**item["rlink"], "snap": request_view({**item, "targets": targets})}})
+    for item, task in finish:
+        try:
+            ticktick("POST", f"/project/{item['rlink']['p']}/task/{task['id']}/complete", token)
+        except AppError as error:
+            errors.append(str(error))
+            continue
+        writes[item["id"]] = (item, {**item, "rlink": {"off": True}})
+    for item, task in delete:
+        try:
+            ticktick("DELETE", f"/project/{item['rlink']['p']}/task/{task['id']}", token)
+        except AppError as error:
+            if error.status != 404:
+                errors.append(str(error))
+                continue
+        writes[item["id"]] = (item, {**item, "rlink": {"off": True}})
+    for item, _ in forget:
+        writes[item["id"]] = (item, {**item, "rlink": {"off": True}})
+    with LOCK, database() as db:
+        with db:
+            for item_id, (before, after) in writes.items():
+                if read_item(db, "request", item_id) != before:
+                    errors.append("맞추는 사이 바뀐 자료 요청은 다음에 맞춰요.")
+                    continue
+                write_item(db, "request", item_id, after)
+    return summary, errors
+
+
+def sync_request_setting(body):
+    """자료 접수 현황 맞추기 켜기·끄기와 목록 이름. 끄면 이미 올린 항목은 일정앱에 그대로 남음."""
+    config = load_config()
+    name = clean_text(body.get("list"), 80)
+    on = bool(body.get("on"))
+    if on and not (config["sync_on"] and read_token()):
+        raise AppError("먼저 일정앱을 연결해 주세요.")
+    if on and not name:
+        raise AppError("자료 접수 목록 이름을 적어 주세요.")
+    if on:
+        request_project(read_token(), {**config, "sync_request_list": name}, sync_projects(read_token(), config))
+    config.update(sync_request_on=on, sync_request_list=name or config["sync_request_list"])
+    save_config(config)
     return sync_status()
 
 
@@ -5509,7 +5686,7 @@ POST_ROUTES = {
     "safety": save_safety, "safety-action": safety_action, "safety-report": safety_report, "loss-rates": save_loss_rates, "loss-report": loss_report,
     "evidence-remove": remove_evidence, "evidence-open": open_evidence, "evidence-pack": pack_evidence,
     "backup-json": backup_json, "restore-json": restore_json, "merge-json": merge_json, "daylog-save": save_daylog,
-    "sync": sync_now, "sync-connect": sync_connect, "sync-disconnect": sync_disconnect,
+    "sync": sync_now, "sync-connect": sync_connect, "sync-disconnect": sync_disconnect, "sync-request": sync_request_setting,
     "quit": lambda body: {},
 }
 
