@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f3f4f8">
 <title>업무관리</title>
 <style>
   :root{
@@ -1942,7 +1943,13 @@ const keep = (key, fallback) => { try { return JSON.parse(localStorage.getItem(k
 const remember = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
 const darkNow = matchMedia('(prefers-color-scheme: dark)');
 let themeName = '';
-const applyTheme = name => { themeName = name; document.documentElement.dataset.theme = name === 'auto' ? (darkNow.matches ? 'mdark' : 'modern') : name; };
+const BAR_COLOR = {modern: '#f3f4f8', mdark: '#0d1020'};   // 태블릿의 상태바·하단 버튼 줄 색 (화면 배경과 같게)
+const applyTheme = name => {
+  themeName = name;
+  const shown = name === 'auto' ? (darkNow.matches ? 'mdark' : 'modern') : name;
+  document.documentElement.dataset.theme = shown;
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', BAR_COLOR[shown] || '#0b0e22');
+};
 darkNow.addEventListener('change', () => { if (themeName === 'auto') applyTheme('auto'); });
 applyTheme(keep('theme', 'modern'));
 
