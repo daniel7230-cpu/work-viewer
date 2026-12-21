@@ -102,6 +102,7 @@ def default_config():
         "equip_sync": False,  # 장비 일정을 일정앱과 맞출지
         "sync_request_on": False,            # 자료 접수 현황(요청 이름·기한·업체 이름·접수 여부만)을 일정앱과 맞출지
         "sync_request_list": "📥자료접수",
+        "hidden_events": [],                 # 대시보드에서만 안 보이게 한 일정 번호 (일정앱·삼성캘린더에는 그대로)
         "equip_list": None,   # 장비 일정을 올릴 목록. None = 이름이 🗓기자재 일정인 목록
         "equip_days": 30,     # 며칠 뒤 일정까지 새로 등록할지. 0 = 전체
         "issue_list": None,   # 이슈와 연동할 목록. None = 이름이 이슈/Issue인 목록
@@ -1062,6 +1063,7 @@ def dashboard_data():
     items = [i for i in todos() if not i["done"]]
     with LOCK, database() as db:
         actions, equips = list(action_rows(db)), list(equip_rows(db))
+    hidden = {str(x) for x in load_config().get("hidden_events") or []}
     now = datetime.now()
     return {
         "connected": True, "offline": False, "errors": [],
@@ -1070,7 +1072,7 @@ def dashboard_data():
         "eventLists": [TODO_LISTS["event"][0], SOURCE_LISTS["equip"][0]],
         "fuList": "", "equipList": SOURCE_LISTS["equip"][0], "issueList": "", "issueNoteList": "", "meetingList": "", "actionList": "",
         "tasks": [todo_row(i) for i in items if i["kind"] == "task"] + actions,
-        "events": [todo_row(i) for i in items if i["kind"] == "event"] + equips,
+        "events": [todo_row(i) for i in items if i["kind"] == "event" and str(i["id"]) not in hidden] + equips,
         "fetchedAt": now.strftime("%H:%M"),
     }
 
@@ -5054,7 +5056,36 @@ def sync_status():
     config = load_config()
     return {"connected": bool(read_token()), "on": bool(config["sync_on"]), "taskList": config["sync_task_list"],
             "eventList": config["sync_event_list"], "at": config["sync_at"], "note": config["sync_note"],
-            "requestOn": bool(config["sync_request_on"]), "requestList": config["sync_request_list"]}
+            "requestOn": bool(config["sync_request_on"]), "requestList": config["sync_request_list"],
+            "hidden": hidden_events(config)}
+
+
+def hidden_events(config):
+    """대시보드에서 숨긴 일정 (설정 화면에서 다시 보이게 할 수 있도록 제목과 날짜를 같이 줌)."""
+    ids = [str(x) for x in config.get("hidden_events") or []]
+    out = []
+    with LOCK, database() as db:
+        for item_id in ids:
+            item = read_item(db, "todo", item_id)
+            if item is not None and not item.get("done"):
+                out.append({"id": item_id, "title": item["title"], "date": todo_row(item)["start"] or ""})
+    return out
+
+
+def hide_event(body):
+    """일정 하나를 이 대시보드에서만 숨김 (또는 다시 보이게). 일정앱·네이버·삼성캘린더에는 아무 영향 없음."""
+    item_id = str(body.get("id") or "")
+    with LOCK, database() as db:
+        item = read_item(db, "todo", item_id)
+    if item is None or item["kind"] != "event":
+        raise AppError("삭제됐거나 일정이 아니에요. 새로고침해 주세요.")
+    config = load_config()
+    ids = [str(x) for x in config.get("hidden_events") or [] if str(x) != item_id]
+    if body.get("hide", True):
+        ids.append(item_id)
+    config["hidden_events"] = ids[-2000:]
+    save_config(config)
+    return {"hidden": len(config["hidden_events"])}
 
 
 def sync_connect(body):
@@ -5686,7 +5717,7 @@ POST_ROUTES = {
     "safety": save_safety, "safety-action": safety_action, "safety-report": safety_report, "loss-rates": save_loss_rates, "loss-report": loss_report,
     "evidence-remove": remove_evidence, "evidence-open": open_evidence, "evidence-pack": pack_evidence,
     "backup-json": backup_json, "restore-json": restore_json, "merge-json": merge_json, "daylog-save": save_daylog,
-    "sync": sync_now, "sync-connect": sync_connect, "sync-disconnect": sync_disconnect, "sync-request": sync_request_setting,
+    "sync": sync_now, "sync-connect": sync_connect, "sync-disconnect": sync_disconnect, "sync-request": sync_request_setting, "hide-event": hide_event,
     "quit": lambda body: {},
 }
 
