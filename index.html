@@ -166,7 +166,6 @@
   .ev{display:grid;grid-template-columns:44px 13px 1fr auto;gap:10px;padding:0 10px;border-radius:5px}
   /* 일정 완료 체크칸: 할 일과 같은 동그라미, 오른쪽 끝 */
   .ev input.evcheck{appearance:none;width:16px;height:16px;margin:8px 0 0;border:1px solid var(--line2);border-radius:50%;cursor:pointer;transition:.15s}
-  .ev .evcheck-none{display:block;width:16px;height:16px;margin:8px 0 0}
   .ev input.evcheck:hover{border-color:var(--a);box-shadow:0 0 8px color-mix(in srgb,var(--a) 60%,transparent)}
   .ev input.evcheck:checked{border-color:var(--a);background:radial-gradient(circle,var(--a) 0 4px,transparent 5px);box-shadow:0 0 10px color-mix(in srgb,var(--a) 70%,transparent)}
   .ev time{font:300 14px var(--num);color:var(--ink2);padding-top:7px;font-variant-numeric:tabular-nums}
@@ -1832,12 +1831,6 @@
     <div class="actions"><button class="btn" type="button" id="syncReqSave">저장</button></div>
     <label>일정앱 토큰 (처음 연결할 때만, 직접 붙여 넣기)<input type="password" id="syncToken" autocomplete="off" spellcheck="false"></label>
     <div class="actions"><button class="btn" type="button" id="syncOff">연결 끊기</button><button class="btn" type="button" id="syncNow">지금 맞추기</button><button class="btn primary" type="button" id="syncOn">연결하고 맞추기</button></div>
-    <h4 id="gcalHead">구글 캘린더 보기 (읽기만)</h4>
-    <p id="gcalState">연결 안 됨</p>
-    <p>구글 캘린더의 "비공개 주소(iCal 형식)"를 붙여 넣으면 그 일정을 일정 칸과 달력에 보여 줘요. 보기만 하고, 고치거나 올리지 않고 일정앱으로도 보내지 않아요. 이 PC에서 구글 캘린더(calendar.google.com)로만 접속해요. 이 주소는 아는 사람 누구나 일정을 볼 수 있는 비밀 주소라서 채팅·메일에 적지 마세요. 회사 일정이면 회사 규정을 확인한 뒤 쓰세요.</p>
-    <label>비공개 주소 (구글 캘린더 설정 → 캘린더 통합 → 비공개 주소)<input type="password" id="gcalUrl" autocomplete="off" spellcheck="false"></label>
-    <p id="gcalMsg" class="error" role="status" style="margin:6px 0" hidden></p>
-    <div class="actions"><button class="btn" type="button" id="gcalOff">끄기</button><button class="btn" type="button" id="gcalNow">지금 읽기</button><button class="btn primary" type="button" id="gcalSave">저장하고 읽기</button></div>
     <h4>자료 접수</h4>
     <label>자료 저장 기본 위치 (요청별 폴더를 만드는 곳)<input type="text" id="setRoot"></label>
     <div class="actions"><button class="btn primary" id="saveRoot">저장 위치 저장</button></div>
@@ -1921,7 +1914,7 @@
 const SESSION = 'tablet';
 const IS_TAB = SESSION === 'tablet';
 if (IS_TAB) document.head.append(Object.assign(document.createElement('style'), {textContent: '.tab-only{display:revert!important}'}));   // 메일로 보내기는 태블릿에서만
-const PAGE_VERSION = '25fcea6e5b8f';
+const PAGE_VERSION = '571122a1e85e';
 // 이전 프로그램이 켜진 채 새 화면 파일만 읽힌 경우
 const staleText = () => store && store.version !== PAGE_VERSION
   ? '이전 버전 프로그램이 아직 켜져 있어서 저장이 제대로 안 돼요. [설정] → [대시보드 프로그램 종료]를 누른 뒤, 새 폴더의 "대시보드 시작" 파일을 다시 실행하세요.'
@@ -2551,8 +2544,7 @@ function readEdit(){
     important: $('edImportant').checked, repeat: none ? '' : $('edRepeat').value, memo: $('edMemo').value, place: $('edPlace').value.trim()};
 }
 // 액션·검사 일정은 원래 탭에서 고침
-const showSource = item => item.source === 'gcal' ? toast(`${item.title}${item.time ? ' · ' + item.time + (item.endTime ? '~' + item.endTime : '') : ''}${item.place ? ' · ' + item.place : ''}\n구글 캘린더 일정이라 여기서는 고칠 수 없어요. 구글 캘린더에서 바꿔 주세요.`, 6000)
-  : item.source === 'fu' ? openFu(item.noteId) : item.source === 'action' ? showNote(item.noteId) : showEquip(item.equipId);
+const showSource = item => item.source === 'fu' ? openFu(item.noteId) : item.source === 'action' ? showNote(item.noteId) : showEquip(item.equipId);
 // ---- F/U: 남이 할 일을 담당자별로 확인
 let fuNote = '';
 function openFu(noteId){
@@ -2577,7 +2569,7 @@ function drawFu(){
     row.append(box, el('span', 'grow', i.text), due); return row;
   })]));
 }
-const sourceName = item => item.source === 'gcal' ? '구글 일정 (보기 전용)' : item.source === 'fu' ? 'F/U 열기' : item.source === 'action' ? '회의록에서 보기' : '기계설치에서 보기';
+const sourceName = item => item.source === 'fu' ? 'F/U 열기' : item.source === 'action' ? '회의록에서 보기' : '기계설치에서 보기';
 async function openEdit(item, kind){
   if (item.source) return document.querySelector('dialog[open]') ? undefined : showSource(item);
   if (editOpening || document.querySelector('dialog[open]')) return;
@@ -2664,7 +2656,6 @@ async function delayTask(t, week){
 function itemMenu(item, kind){
   const done = pending.has(item.id);
   const complete = [done ? '완료 취소' : '완료 처리', () => toggleTask(item, !done)];
-  if (item.source === 'gcal') return [[sourceName(item), () => showSource(item)], ['제목 복사', () => copy(item.title)]];
   if (item.source) return [[sourceName(item), () => showSource(item)], complete];
   return [
     ['수정', () => openEdit(item, kind)],
@@ -2728,7 +2719,6 @@ function lunchRow(now){
 // ---------------------------------------------------------------- 일정
 // 일정 줄의 완료 체크칸. 누르면 할 일처럼 5초 뒤 완료 (다시 누르면 취소)
 function eventCheck(e){
-  if (e.source === 'gcal') return el('span', 'evcheck-none');   // 구글 일정은 완료 처리 없이 보기만
   const check = el('input','evcheck'); check.type = 'checkbox'; check.title = '완료';
   const marked = () => pending.has(e.id) || finished.has(e.id);
   check.checked = marked(); check.disabled = finished.has(e.id); check.setAttribute('aria-label', `${e.title} 완료`);
@@ -6973,9 +6963,6 @@ function drawSync(){
   if (!document.activeElement || document.activeElement.id !== 'syncTaskList') { $('syncTaskList').value = sync.taskList; $('syncEventList').value = sync.eventList; }
   if (!document.activeElement || document.activeElement.id !== 'syncReqList') { $('syncReqOn').checked = !!sync.requestOn; $('syncReqList').value = sync.requestList || ''; }
   $('syncReqOn').disabled = $('syncReqList').disabled = $('syncReqSave').disabled = !sync.on;
-  const g = sync.gcal || {};
-  $('gcalState').textContent = g.on ? `연결됨 · 일정 ${g.count}건 · 마지막 ${g.at || '아직 안 읽음'}${g.note ? ' · ' + g.note : ''}` : '연결 안 됨';
-  $('gcalOff').hidden = $('gcalNow').hidden = !g.on; $('gcalSave').textContent = g.on ? '주소 바꾸고 읽기' : '저장하고 읽기';
   $('syncOff').hidden = !sync.on; $('syncNow').hidden = !sync.on; $('syncOn').textContent = sync.on ? '목록 이름 저장' : '연결하고 맞추기';
   $('syncToken').placeholder = sync.on ? '(이미 연결됨. 바꿀 때만 입력)' : '';
 }
@@ -6996,40 +6983,7 @@ $('syncReqSave').onclick = () => settingsAction(async () => {
   if (on) await remoteSync(true);
 });
 $('syncNow').onclick = () => remoteSync(true);
-// 구글 캘린더 (보기 전용)
-let gcalBusy = false;
-const gcalSay = (text, bad) => { const m = $('gcalMsg'); m.textContent = text; m.hidden = !text; m.style.color = bad ? '' : 'var(--ok, #1f9d6b)'; if (text) m.scrollIntoView({block: 'nearest'}); };
-const gcalDo = async (label, work) => {
-  gcalSay(label, false);
-  $('gcalSave').disabled = $('gcalNow').disabled = $('gcalOff').disabled = true;
-  try { return await work(); }
-  catch (e) { gcalSay(e.message, true); }
-  finally { $('gcalSave').disabled = $('gcalNow').disabled = $('gcalOff').disabled = false; }
-};
-async function gcalLoad(manual){
-  if (gcalBusy || stopped || !store?.sync?.gcal?.on) return;
-  gcalBusy = true;
-  try { await api('gcal-refresh', {}); await loadState(); await load(); if (manual) gcalSay('구글 캘린더 일정을 읽었어요.', false); }
-  catch (e) { if (manual) gcalSay(e.message, true); }
-  finally { gcalBusy = false; drawSync(); }
-}
-if (IS_TAB) { $('gcalHead').hidden = true; for (let n = $('gcalHead').nextElementSibling; n && n.tagName !== 'H4'; n = n.nextElementSibling) n.hidden = true; }
-$('gcalSave').onclick = () => {
-  if (!$('gcalUrl').value.trim()) return gcalSay('비공개 주소를 붙여 넣어 주세요.', true);
-  if (!store.sync.gcal.on && !confirm('구글 캘린더 일정을 이 PC에서 읽어 볼까요?\n이 PC가 구글 캘린더(calendar.google.com)에 접속해 일정을 읽기만 해요. 일정앱으로는 보내지 않아요.')) return;
-  return gcalDo('구글 캘린더에서 읽는 중… (회사 네트워크에 따라 1분 가까이 걸릴 수 있어요)', async () => {
-    const r = await api('gcal-set', {url: $('gcalUrl').value});
-    $('gcalUrl').value = ''; await loadState(); await load(); drawSync();
-    gcalSay(`일정 ${r.found}건을 읽었어요.${r.found ? '' : ' (오늘 기준 앞뒤 기간에 일정이 없거나, 선택한 캘린더가 비어 있어요)'}`, false);
-  });
-};
-$('gcalNow').onclick = () => gcalDo('읽는 중…', async () => { await api('gcal-refresh', {}); await loadState(); await load(); drawSync(); gcalSay('구글 캘린더 일정을 읽었어요.', false); });
-$('gcalOff').onclick = () => {
-  if (!confirm('구글 캘린더 보기를 끌까요?\n저장된 주소와 읽어 둔 일정이 이 PC에서 지워져요. 구글 캘린더는 그대로예요.')) return;
-  return gcalDo('끄는 중…', async () => { await api('gcal-clear', {}); await loadState(); await load(); drawSync(); gcalSay('구글 캘린더 보기를 껐어요.', false); });
-};
-setInterval(() => gcalLoad(false), 15 * 60 * 1000);
-setTimeout(() => gcalLoad(false), 6000);
+
 $('syncOff').onclick = () => settingsAction(async () => {
   if (!confirm('연결을 끊을까요?\n이 PC의 항목은 그대로 남고, 저장된 토큰은 지워요. 일정앱의 항목도 그대로예요.')) return;
   await api('sync-disconnect', {}); await loadState(); drawSync(); toast('연결을 끊었어요.');

@@ -6,7 +6,6 @@
 """
 import contextlib
 import base64
-import calendar
 import io
 import zipfile
 import ctypes
@@ -29,7 +28,7 @@ import urllib.request
 import webbrowser
 import winreg
 from ctypes import wintypes
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -101,7 +100,6 @@ def default_config():
         "sync_on": False,     # 할 일·일정을 일정앱과 맞출지
         "sync_task_list": "✅Todo", "sync_event_list": "📅일정", "sync_at": "", "sync_note": "",
         "equip_sync": False,  # 장비 일정을 일정앱과 맞출지
-        "gcal_at": "", "gcal_note": "",       # 구글 캘린더(보기 전용) 마지막으로 읽은 때·결과
         "sync_request_on": False,            # 자료 접수 현황(요청 이름·기한·업체 이름·접수 여부만)을 일정앱과 맞출지
         "sync_request_list": "📥자료접수",
         "equip_list": None,   # 장비 일정을 올릴 목록. None = 이름이 🗓기자재 일정인 목록
@@ -986,8 +984,7 @@ def todos():
 
 
 # ---- 회의록 액션과 기자재 검사 일정은 원래 자료를 그대로 업무 탭에 보여 줌 (따로 복사해 두지 않음)
-SOURCE_LISTS = {"action": ("local-action", "회의록 액션"), "equip": ("local-equip", "기자재 일정"), "fu": ("local-fu", "F/U"),
-                "gcal": ("local-gcal", "구글 캘린더")}
+SOURCE_LISTS = {"action": ("local-action", "회의록 액션"), "equip": ("local-equip", "기자재 일정"), "fu": ("local-fu", "F/U")}
 
 
 def source_row(kind, row_id, title, detail, day, **extra):
@@ -1070,10 +1067,10 @@ def dashboard_data():
         "connected": True, "offline": False, "errors": [],
         "lists": [{"id": list_id, "name": name} for list_id, name in (*TODO_LISTS.values(), *SOURCE_LISTS.values())],
         "taskLists": [TODO_LISTS["task"][0], SOURCE_LISTS["action"][0], SOURCE_LISTS["fu"][0]],
-        "eventLists": [TODO_LISTS["event"][0], SOURCE_LISTS["equip"][0], SOURCE_LISTS["gcal"][0]],
+        "eventLists": [TODO_LISTS["event"][0], SOURCE_LISTS["equip"][0]],
         "fuList": "", "equipList": SOURCE_LISTS["equip"][0], "issueList": "", "issueNoteList": "", "meetingList": "", "actionList": "",
         "tasks": [todo_row(i) for i in items if i["kind"] == "task"] + actions,
-        "events": [todo_row(i) for i in items if i["kind"] == "event"] + equips + gcal_rows(),
+        "events": [todo_row(i) for i in items if i["kind"] == "event"] + equips,
         "fetchedAt": now.strftime("%H:%M"),
     }
 
@@ -4682,7 +4679,7 @@ def web_request(method, url, headers, data=None):
     global _session
     lib = _winhttp_library()
     parts = urllib.parse.urlsplit(url)
-    if parts.scheme != "https" or parts.hostname not in ("api.ticktick.com", "calendar.google.com"):
+    if parts.scheme != "https" or parts.hostname != "api.ticktick.com":
         raise OSError("허용된 주소가 아님")
     with LOCK:
         if _session is None:
@@ -5057,7 +5054,7 @@ def sync_status():
     config = load_config()
     return {"connected": bool(read_token()), "on": bool(config["sync_on"]), "taskList": config["sync_task_list"],
             "eventList": config["sync_event_list"], "at": config["sync_at"], "note": config["sync_note"],
-            "requestOn": bool(config["sync_request_on"]), "requestList": config["sync_request_list"], "gcal": gcal_status()}
+            "requestOn": bool(config["sync_request_on"]), "requestList": config["sync_request_list"]}
 
 
 def sync_connect(body):
@@ -5266,336 +5263,6 @@ def sync_request_setting(body):
     config.update(sync_request_on=on, sync_request_list=name or config["sync_request_list"])
     save_config(config)
     return sync_status()
-
-
-# ---------------------------------------------------------------- 구글 캘린더 보기 전용 (비공개 iCal 주소)
-# 구글 캘린더의 "비공개 주소(iCal)"를 읽기만 합니다. 이 PC에서 calendar.google.com 으로만 접속하고,
-# 읽어 온 일정은 화면에만 보입니다. 할 일·일정 목록(DB)에 넣지 않고, 일정앱으로 보내지도 않습니다.
-# 주소는 비밀번호처럼 이 PC에서만 풀리게 암호화해 저장합니다.
-GCAL_BACK, GCAL_AHEAD = 40, 130        # 오늘 기준 며칠 전~며칠 뒤까지 보관
-_DAYS = {"MO": 0, "TU": 1, "WE": 2, "TH": 3, "FR": 4, "SA": 5, "SU": 6}
-_FIXED_ZONES = {"Asia/Seoul": 9, "Asia/Tokyo": 9, "UTC": 0, "Etc/UTC": 0, "GMT": 0}
-ICS_LINE = re.compile(r'^([A-Za-z0-9-]+)((?:;[^:;=]+=(?:"[^"]*"|[^:;]*))*):(.*)$')
-
-
-def read_gcal_url():
-    path = DATA / "gcal.bin"
-    if not path.exists():
-        return None
-    try:
-        return _dpapi(path.read_bytes(), False).decode("ascii")
-    except (AppError, ValueError):
-        return None
-
-
-def write_gcal_url(url):
-    DATA.mkdir(parents=True, exist_ok=True)
-    (DATA / "gcal.bin").write_bytes(_dpapi(url.encode("ascii"), True))
-
-
-def clean_gcal_url(value):
-    value = str(value or "").strip()
-    parts = urllib.parse.urlsplit(value)
-    if parts.scheme != "https" or parts.hostname != "calendar.google.com" or not parts.path.startswith("/calendar/ical/") \
-            or not parts.path.endswith(".ics") or not re.fullmatch(r"[\x21-\x7e]{20,600}", value):
-        raise AppError("구글 캘린더의 '비공개 주소(iCal 형식)'를 붙여 넣어 주세요. https://calendar.google.com/calendar/ical/… .ics 모양이에요.")
-    return value
-
-
-def ics_unescape(text):
-    return re.sub(r"\\([nN,;\\])", lambda m: "\n" if m[1] in "nN" else m[1], text)
-
-
-def ics_events(text):
-    """VEVENT 마다 {이름: [(조건, 값), …]} 로."""
-    lines = []
-    for raw in str(text).replace("\r\n", "\n").replace("\r", "\n").split("\n"):
-        if raw[:1] in (" ", "\t") and lines:
-            lines[-1] += raw[1:]
-        else:
-            lines.append(raw)
-    events, current = [], None
-    for line in lines:
-        if line == "BEGIN:VEVENT":
-            current = {}
-        elif line == "END:VEVENT":
-            if current is not None:
-                events.append(current)
-            current = None
-        elif current is not None:
-            found = ICS_LINE.match(line)
-            if found:
-                params = dict(p.split("=", 1) for p in found[2].split(";")[1:] if "=" in p)
-                params = {k.upper(): v.strip('"') for k, v in params.items()}
-                current.setdefault(found[1].upper(), []).append((params, found[3]))
-    return events
-
-
-def ics_when(params, value):
-    """(날짜 또는 이 PC 시간의 datetime, 종일 여부). 읽을 수 없으면 None."""
-    value = value.strip()
-    try:
-        if len(value) == 8 or params.get("VALUE") == "DATE":
-            return datetime.strptime(value[:8], "%Y%m%d").date(), True
-        moment = datetime.strptime(value.rstrip("Z"), "%Y%m%dT%H%M%S")
-    except ValueError:
-        return None
-    zone = None
-    if value.endswith("Z"):
-        zone = timezone.utc
-    elif params.get("TZID"):
-        try:
-            from zoneinfo import ZoneInfo
-            zone = ZoneInfo(params["TZID"])
-        except Exception:
-            offset = _FIXED_ZONES.get(params["TZID"])
-            zone = timezone(timedelta(hours=offset)) if offset is not None else None
-    if zone is None:
-        return moment, False        # 시간대를 모르면 이 PC 시간으로 봄
-    return moment.replace(tzinfo=zone).astimezone().replace(tzinfo=None), False
-
-
-def ics_rule(text):
-    rule = {}
-    for part in str(text).split(";"):
-        if "=" in part:
-            key, value = part.split("=", 1)
-            rule[key.upper()] = value
-    return rule
-
-
-def _add_months(day, months):
-    index = day.year * 12 + day.month - 1 + months
-    return index // 12, index % 12 + 1
-
-
-def ics_starts(first, rule, until_limit):
-    """반복 일정의 시작 시각들 (처음부터, until_limit 까지). COUNT·UNTIL·INTERVAL·BYDAY·BYMONTHDAY 를 지원."""
-    freq, step = rule.get("FREQ", ""), max(1, int(rule.get("INTERVAL") or 1))
-    count = int(rule["COUNT"]) if rule.get("COUNT", "").isdigit() else None
-    stop = ics_when({}, rule["UNTIL"]) if rule.get("UNTIL") else None
-    stop = stop[0] if stop else None
-    clock = first.time() if isinstance(first, datetime) else None
-    first_day = first.date() if isinstance(first, datetime) else first
-    made, guard = 0, 0
-
-    def done(day):
-        if stop is not None:
-            limit = stop.date() if isinstance(stop, datetime) else stop
-            if day > limit:
-                return True
-        return day > until_limit.date() or (count is not None and made >= count)
-
-    def pack(day):
-        return datetime.combine(day, clock) if clock is not None else day
-
-    byday = [x for x in rule.get("BYDAY", "").split(",") if x]
-    if freq == "DAILY":
-        day = first_day
-        while not done(day) and guard < 20000:
-            guard += 1
-            made += 1
-            yield pack(day)
-            day += timedelta(days=step)
-    elif freq == "WEEKLY":
-        wanted = sorted({_DAYS[x[-2:]] for x in byday if x[-2:] in _DAYS}) or [first_day.weekday()]
-        week = first_day - timedelta(days=first_day.weekday())
-        while guard < 4000:
-            guard += 1
-            if done(week):
-                return
-            for number in wanted:
-                day = week + timedelta(days=number)
-                if day < first_day:
-                    continue
-                if done(day):
-                    return
-                made += 1
-                yield pack(day)
-            week += timedelta(weeks=step)
-    elif freq == "MONTHLY":
-        months = 0
-        while guard < 2000:
-            guard += 1
-            year, month = _add_months(first_day, months)
-            days = []
-            if byday:
-                for item in byday:
-                    m = re.fullmatch(r"([+-]?\d+)?(MO|TU|WE|TH|FR|SA|SU)", item)
-                    if not m:
-                        continue
-                    weekday = _DAYS[m[2]]
-                    same = [d for d in (date(year, month, n) for n in range(1, calendar.monthrange(year, month)[1] + 1)) if d.weekday() == weekday]
-                    if m[1]:
-                        pick = int(m[1])
-                        if -len(same) <= pick <= len(same) and pick != 0:
-                            days.append(same[pick - 1 if pick > 0 else pick])
-                    else:
-                        days += same
-            else:
-                for n in [int(x) for x in rule.get("BYMONTHDAY", str(first_day.day)).split(",") if x.lstrip("-").isdigit()]:
-                    size = calendar.monthrange(year, month)[1]
-                    n = size + 1 + n if n < 0 else n
-                    if 1 <= n <= size:
-                        days.append(date(year, month, n))
-            for day in sorted(set(days)):
-                if day < first_day:
-                    continue
-                if done(day):
-                    return
-                made += 1
-                yield pack(day)
-            if date(year, month, 1) > until_limit.date():
-                return
-            months += step
-    elif freq == "YEARLY":
-        year = first_day.year
-        while guard < 300:
-            guard += 1
-            try:
-                day = date(year, first_day.month, first_day.day)
-            except ValueError:
-                year += step
-                continue
-            if done(day):
-                return
-            made += 1
-            yield pack(day)
-            year += step
-
-
-def ics_key(when):
-    return when.isoformat() if isinstance(when, (date, datetime)) else str(when)
-
-
-def gcal_build(text, today=None):
-    """iCal 글 → 화면에 보여 줄 일정 줄들 (오늘 기준 앞뒤 일정 기간만)."""
-    today = today or date.today()
-    low = datetime.combine(today - timedelta(days=GCAL_BACK), datetime.min.time())
-    high = datetime.combine(today + timedelta(days=GCAL_AHEAD), datetime.min.time())
-    events = ics_events(text)
-    moved = set()
-    for event in events:     # 한 번만 바뀐 반복 일정: 원래 회차는 건너뜀
-        if event.get("RECURRENCE-ID"):
-            when = ics_when(*event["RECURRENCE-ID"][0])
-            if when and event.get("UID"):
-                moved.add((event["UID"][0][1], ics_key(when[0] if when[1] else when[0])))
-    rows = []
-    for event in events:
-        if (event.get("STATUS") or [({}, "")])[0][1].upper() == "CANCELLED" or "DTSTART" not in event:
-            continue
-        first = ics_when(*event["DTSTART"][0])
-        if first is None:
-            continue
-        start, whole = first
-        end = ics_when(*event["DTEND"][0]) if "DTEND" in event else None
-        span = (end[0] - start) if end and type(end[0]) is type(start) else (timedelta(days=1) if whole else timedelta())
-        uid = event["UID"][0][1] if event.get("UID") else ics_unescape(event.get("SUMMARY", [({}, "")])[0][1])
-        title = clean_text(ics_unescape(event.get("SUMMARY", [({}, "")])[0][1])) or "(제목 없음)"
-        place = clean_text(ics_unescape(event.get("LOCATION", [({}, "")])[0][1]), 200)
-        if event.get("RRULE") and not event.get("RECURRENCE-ID"):
-            skip = set()
-            for params, value in event.get("EXDATE", []):
-                for part in value.split(","):
-                    got = ics_when(params, part)
-                    if got:
-                        skip.add(ics_key(got[0]))
-            starts = ics_starts(start, ics_rule(event["RRULE"][0][1]), high)
-        else:
-            skip, starts = set(), [start]
-        for when in starts:
-            if ics_key(when) in skip or (uid, ics_key(when)) in moved and event.get("RRULE") and not event.get("RECURRENCE-ID"):
-                continue
-            finish = when + span
-            first_day = when if whole else when.date()
-            last_day = (finish - timedelta(days=1)) if whole else finish.date()
-            if whole:
-                last_day = max(last_day, first_day)
-            if last_day < low.date() or first_day > high.date():
-                continue
-            ident = "gcal-" + hashlib.sha1(f"{uid}|{ics_key(when)}".encode("utf-8")).hexdigest()[:12]
-            rows.append(source_row("gcal", ident, title, "", first_day.isoformat(), end=last_day.isoformat(),
-                                   time="" if whole else when.strftime("%H:%M"),
-                                   endTime="" if whole or finish == when else finish.strftime("%H:%M"),
-                                   place=place, repeat=bool(event.get("RRULE")), gcal=True))
-    rows.sort(key=lambda r: (r["start"], r["time"], r["title"]))
-    return rows[:3000]
-
-
-def gcal_cache_path():
-    return DATA / "gcal.json"
-
-
-def gcal_rows():
-    """화면에 보여 줄 구글 캘린더 일정 (마지막으로 읽어 둔 것)."""
-    try:
-        return json.loads(gcal_cache_path().read_text(encoding="utf-8")).get("rows", [])
-    except (OSError, ValueError):
-        return []
-
-
-def gcal_fetch(url):
-    try:
-        status, body = web_request("GET", url, {"User-Agent": "work-dashboard", "Accept": "text/calendar"})
-    except OSError as error:
-        raise AppError(f"구글 캘린더에 연결하지 못했어요. 인터넷이나 회사 보안 설정을 확인해 주세요. ({error})")
-    if status == 407:
-        raise AppError("회사 프록시가 로그인을 요구해 연결하지 못했어요. IT 담당 부서에 문의해 주세요. (HTTP 407)")
-    if status in (301, 302, 303, 307, 308, 404, 403):
-        raise AppError("주소가 올바르지 않거나 더 이상 쓸 수 없어요. 구글 캘린더에서 비공개 주소를 다시 확인해 주세요.")
-    if status != 200:
-        raise AppError(f"구글 캘린더가 오류를 돌려줬어요. (HTTP {status})")
-    text = body.decode("utf-8", "replace")
-    if "BEGIN:VCALENDAR" not in text:
-        raise AppError("일정 파일이 아닌 응답이 왔어요. 회사 보안 장비가 접속을 막는지, 주소가 맞는지 확인해 주세요.")
-    return text
-
-
-def gcal_refresh(body=None):
-    url = read_gcal_url()
-    if not url:
-        raise AppError("구글 캘린더 주소가 등록돼 있지 않아요. 설정에서 등록해 주세요.")
-    try:
-        rows = gcal_build(gcal_fetch(url))
-    except AppError as error:       # 자동으로 읽다 실패한 이유를 설정 화면에 남김
-        config = load_config()
-        config.update(gcal_note="읽지 못함: " + str(error)[:120])
-        save_config(config)
-        raise
-    stamp = datetime.now().strftime("%m/%d %H:%M")
-    DATA.mkdir(parents=True, exist_ok=True)
-    tmp = DATA / "gcal.tmp"
-    tmp.write_text(json.dumps({"at": stamp, "rows": rows}, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, gcal_cache_path())
-    config = load_config()
-    config.update(gcal_at=stamp, gcal_note="")
-    save_config(config)
-    return gcal_status()
-
-
-def gcal_status():
-    config = load_config()
-    return {"on": bool(read_gcal_url()), "at": config["gcal_at"], "note": config["gcal_note"], "count": len(gcal_rows())}
-
-
-def gcal_set(body):
-    url = clean_gcal_url(body.get("url"))
-    rows = gcal_build(gcal_fetch(url))       # 읽어 보고 맞으면 저장
-    write_gcal_url(url)
-    gcal_refresh()
-    return {**gcal_status(), "found": len(rows)}
-
-
-def gcal_clear(body=None):
-    for name in ("gcal.bin", "gcal.json"):
-        try:
-            (DATA / name).unlink()
-        except OSError:
-            pass
-    config = load_config()
-    config.update(gcal_at="", gcal_note="")
-    save_config(config)
-    return gcal_status()
 
 
 # ---------------------------------------------------------------- 현장 설치 (태그별)
@@ -6020,7 +5687,6 @@ POST_ROUTES = {
     "evidence-remove": remove_evidence, "evidence-open": open_evidence, "evidence-pack": pack_evidence,
     "backup-json": backup_json, "restore-json": restore_json, "merge-json": merge_json, "daylog-save": save_daylog,
     "sync": sync_now, "sync-connect": sync_connect, "sync-disconnect": sync_disconnect, "sync-request": sync_request_setting,
-    "gcal-set": gcal_set, "gcal-refresh": gcal_refresh, "gcal-clear": gcal_clear,
     "quit": lambda body: {},
 }
 
