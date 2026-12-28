@@ -280,7 +280,9 @@
   .head .btn{margin-left:0}
   .tool{border:0;background:transparent;color:var(--muted);border-radius:5px;padding:0 7px;font-size:13px;line-height:22px}
   .tool:hover{color:var(--ink);background:var(--hover)}
-  .card.off{cursor:pointer}
+  .card.off,.card[data-col] .head h2{cursor:pointer}
+  .card[data-col] .head h2{flex:none;user-select:none}
+  .card[data-col]:not(.off) .head h2:hover{color:var(--a)}
   .card.off>*:not(.head){display:none}
   .card.off .head{flex-direction:column;border:0;padding:14px 0;height:100%;gap:14px}
   .card.off .head h2{writing-mode:vertical-rl;letter-spacing:.2em}
@@ -1988,7 +1990,7 @@ const SESSION = 'tablet';
 const IS_TAB = SESSION === 'tablet';
 if (IS_TAB) document.head.append(Object.assign(document.createElement('style'), {textContent: '.tab-only{display:revert!important}'}));   // 메일로 보내기는 태블릿에서만
 const PAGE_VERSION = '93adbcff9ce9';
-const RELEASE = '2026.12.28-5';   // 업데이트 번호: 새 판을 보낼 때마다 올려요 (메일 본문에도 같은 번호를 적어요)
+const RELEASE = '2026.12.28-6';   // 업데이트 번호: 새 판을 보낼 때마다 올려요 (메일 본문에도 같은 번호를 적어요)
 // 이전 프로그램이 켜진 채 새 화면 파일만 읽힌 경우
 const staleText = () => store && store.version !== PAGE_VERSION
   ? '이전 버전 프로그램이 아직 켜져 있어서 저장이 제대로 안 돼요. [설정] → [대시보드 프로그램 종료]를 누른 뒤, 새 폴더의 "대시보드 시작" 파일을 다시 실행하세요.'
@@ -2143,6 +2145,7 @@ function applyCols(){
     const wide = card.querySelector('[data-act="wide"]'), off = card.querySelector('[data-act="off"]');
     if (wide) { wide.textContent = state === 'wide' ? '⇤⇥' : '⇔'; wide.title = state === 'wide' ? '원래 너비' : '넓게 보기'; wide.setAttribute('aria-label', wide.title); }
     off.textContent = state === 'off' ? '＋' : '—'; off.title = state === 'off' ? '펼치기' : '접기';
+    card.querySelector('.head h2').title = `누르면 ${off.title}`;
     off.setAttribute('aria-label', off.title);
   }
 }
@@ -2158,6 +2161,8 @@ for (const card of document.querySelectorAll('[data-col]')) {
     b.dataset.act = name; tools.append(b);
   }
   card.addEventListener('click', () => { if (cols[key] === 'off') setCol(key, 'normal'); });
+  // 제목 글자를 눌러도 접고 펼침 (제목 줄의 빈 곳은 눌러도 그대로)
+  card.querySelector('.head h2').addEventListener('click', ev => { ev.stopPropagation(); setCol(key, cols[key] === 'off' ? 'normal' : 'off'); });
 }
 addEventListener('resize', applyCols);
 
