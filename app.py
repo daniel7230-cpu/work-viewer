@@ -446,6 +446,7 @@ def get_state():
             "pjtList": pjt_names(db),
             "noteTmpl": note_templates(db),
             "alarm": alarm_data(db),
+            "dayForm": day_form(db),
         }
 
 
@@ -949,6 +950,11 @@ def next_day(day, repeat, anchor):
     return date(year, month, min(anchor or day.day, (first_after - timedelta(days=1)).day))
 
 
+def occurrence(item, first):
+    """first 에 보이는 회차의 원래 날짜. 이번 회차만 옮겼으면 옮기기 전 날짜(base)."""
+    return item.get("base") or first if first == item["date"] else first
+
+
 def moved(item, today=None):
     """지금 보여 줄 (시작 날짜, 끝 날짜)."""
     first, last = item["date"], item["endDate"] or item["date"]
@@ -957,8 +963,9 @@ def moved(item, today=None):
     today = today or date.today()
     start = date.fromisoformat(first)
     length = date.fromisoformat(last) - start
+    origin = date.fromisoformat(occurrence(item, first))
     while start + length < today:
-        start = next_day(start, item["repeat"], item["day"])
+        start = origin = next_day(origin, item["repeat"], item["day"])
     return start.isoformat(), (start + length).isoformat()
 
 
@@ -1136,11 +1143,11 @@ def complete(body):
             return
         # 이번 회차는 완료 기록으로 남기고, 원래 항목은 다음 날짜로
         copy_id = secrets.token_hex(8)
-        put("todo", copy_id, {**item, "id": copy_id, "date": first, "endDate": last, "repeat": "", "done": now_text()})
+        put("todo", copy_id, {**item, "id": copy_id, "date": first, "endDate": last, "repeat": "", "base": "", "done": now_text()})
         start = date.fromisoformat(first)
         length = date.fromisoformat(last) - start
-        following = next_day(start, item["repeat"], item["day"])
-        put("todo", item["id"], {**item, "date": following.isoformat(), "endDate": (following + length).isoformat()})
+        following = next_day(date.fromisoformat(occurrence(item, first)), item["repeat"], item["day"])
+        put("todo", item["id"], {**item, "base": "", "date": following.isoformat(), "endDate": (following + length).isoformat()})
 
     change("완료", edit)
     return {}
@@ -1161,6 +1168,18 @@ def done_list(body):
             rows.sort(key=lambda r: r["doneDay"], reverse=True)
         result[key] = rows[:DONE_LIMIT]
     return result
+
+
+def reopen_todo(body):
+    """완료한 할 일·일정을 다시 살림 (반복 항목은 완료할 때 남겨 둔 이번 회차가 한 번짜리로 살아남)."""
+    def edit(db, put):
+        item = live_todo(db, body.get("taskId"))
+        if not item["done"]:
+            return
+        put("todo", item["id"], {**item, "done": ""})
+
+    change("완료 취소", edit)
+    return {}
 
 
 def delete_task(body):
@@ -1527,11 +1546,16 @@ def edit_task(body):
             if not after["date"] and item["kind"] != "task":
                 raise AppError("날짜를 골라 주세요.")
             new["endDate"] = (after["endDate"] or after["date"]) if after["date"] else ""
-            new["day"] = date.fromisoformat(after["date"]).day if after["date"] else 0
+            # 매월 반복을 "이번 회차만" 옮길 때는 처음 정한 날(day)을 그대로 둬서 다음 회차는 원래 날짜로 감
+            # 날짜는 그대로 두고 시간만 바꿀 때도 마찬가지. base = 이번 회차의 원래 날짜
+            once = (bool(body.get("once")) or after["date"] == before["date"]) and item["repeat"] == "monthly" and \
+                repeat == "monthly" and item["day"] and after["date"]
+            new["day"] = item["day"] if once else (date.fromisoformat(after["date"]).day if after["date"] else 0)
+            new["base"] = occurrence(item, current["date"]) if once else ""
             if not after["date"]:   # 날짜 없는 할 일은 시간도 없음
                 new["start"] = new["end"] = ""
         elif "repeat" in names and current["date"]:   # 반복만 바꾸면 지금 보이는 날짜부터
-            new.update(date=current["date"], endDate=current["endDate"],
+            new.update(date=current["date"], endDate=current["endDate"], base="",
                        day=date.fromisoformat(current["date"]).day)
         if repeat and not new["date"]:
             raise AppError("반복하려면 날짜를 골라 주세요.")
@@ -5568,7 +5592,8 @@ def backup_json(body):
         rows = [[kind, item_id, json.loads(data)] for kind, item_id, data in
                 db.execute("SELECT kind,id,data FROM item ORDER BY kind,id")]
         stamps = {f"{kind}/{item_id}": at for kind, item_id, at in db.execute("SELECT kind,id,at FROM stamp")}
-    text = json.dumps({"app": "work-dashboard", "type": "backup", "version": 1, "saved": now_text(), "items": rows, "stamps": stamps},
+    text = json.dumps({"app": "work-dashboard", "type": "backup", "version": 1, "saved": now_text(), "items": rows, "stamps": stamps,
+                       "hidden": [str(x) for x in load_config().get("hidden_events") or []]},
                       ensure_ascii=False, indent=1)
     return {"name": f"업무관리-백업-{datetime.now():%Y%m%d-%H%M}.json", "text": text}
 
@@ -5611,6 +5636,12 @@ def restore_json(body):
             put(kind, item_id, value)
 
     change("JSON 백업 불러오기", edit)
+    hidden = data.get("hidden")   # 숨긴 일정도 숨긴 채로. 예전 백업에는 없음
+    if isinstance(hidden, list):
+        config = load_config()
+        have = [str(x) for x in config.get("hidden_events") or []]
+        config["hidden_events"] = [*have, *(x for x in hidden if isinstance(x, str) and x not in have)][-2000:]
+        save_config(config)
     return {**result, "before": str(before)}
 
 
@@ -5628,8 +5659,53 @@ def save_daylog(body):
     return {}
 
 
+DAY_FORM = "[오늘 한 일]\n\n[특이사항]\n\n[내일 할 일]\n"
+DAY_PULLS = ("task", "event", "bigtask")
+
+
+def day_form(db):
+    """업무일지 양식과, [한 일 가져오기]로 가져올 것."""
+    item = read_item(db, "dayform", "main") or {}
+    return {"text": item.get("text", DAY_FORM), "pull": [k for k in DAY_PULLS if k in item.get("pull", DAY_PULLS)]}
+
+
+def save_day_form(body):
+    text, wanted = clean_block(body.get("text"), 5000), body.get("pull")
+    pull = [k for k in DAY_PULLS if isinstance(wanted, list) and k in wanted]
+    change("업무일지 양식 저장", lambda db, put: put("dayform", "main", {"id": "main", "text": text, "pull": pull}))
+    return {}
+
+
+def day_work(body):
+    """그날 완료한 할 일, 그날 일정, 그날 끝낸 Task를 한 줄씩. 숨긴 일정은 빼고, 저장은 하지 않음."""
+    day = clean_date(body.get("date"))
+    if not day:
+        raise AppError("날짜를 골라 주세요.")
+    hidden = {str(x) for x in load_config().get("hidden_events") or []}
+    with LOCK, database() as db:
+        pull = day_form(db)["pull"]
+        items = all_items(db, "todo")
+        big = [t for t in all_items(db, "bigtask") if not t.get("deleted")]
+    names, lines = {t["id"]: t["title"] for t in big}, []
+    if "event" in pull:
+        seen = []
+        for item in items:
+            if item["kind"] != "event" or not item["date"] or str(item["id"]) in hidden:
+                continue
+            first, last = moved(item, date.fromisoformat(day))
+            if first <= day <= last:
+                seen.append((item["start"] if first == day else "", item["title"], item["place"]))
+        lines += [f"- {start + ' ' if start else ''}{title}{f' ({place})' if place else ''}" for start, title, place in sorted(seen)]
+    if "task" in pull:
+        done = sorted((i for i in items if i["kind"] == "task" and i["done"][:10] == day), key=lambda i: i["done"])
+        lines += [f"- {i['title']} 완료" + (f" ({names[i['bt']]})" if i.get("bt") in names else "") for i in done]
+    if "bigtask" in pull:
+        lines += [f"- Task 완료: {t['title']}" for t in big if str(t.get("done") or "")[:10] == day]
+    return {"lines": list(dict.fromkeys(lines))}
+
+
 # ---------------------------------------------------------------- PC↔태블릿 합치기
-MERGE_KINDS = {"todo": "할 일·일정", "note_": "회의록", "bigtask": "Task", "diary": "업무일지", "request": "자료 요청", "pjtlist": "프로젝트 목록", "daylog": "업무일지", "notetmpl": "회의 틀", "alarm": "알림"}
+MERGE_KINDS = {"todo": "할 일·일정", "note_": "회의록", "bigtask": "Task", "diary": "업무일지", "request": "자료 요청", "pjtlist": "프로젝트 목록", "daylog": "업무일지", "notetmpl": "회의 틀", "alarm": "알림", "dayform": "업무일지 양식"}
 
 
 def merge_json(body):
@@ -5700,7 +5776,7 @@ def merge_json(body):
 
 
 POST_ROUTES = {
- "complete": complete, "task": add_task, "delete-task": delete_task, "task-detail": task_detail, "edit-task": edit_task, "duplicate-task": duplicate_task,
+ "complete": complete, "task": add_task, "delete-task": delete_task, "reopen-todo": reopen_todo, "task-detail": task_detail, "edit-task": edit_task, "duplicate-task": duplicate_task,
     "settings": save_settings, "browser": browser_setup, "open": open_item, "completed": done_list,
     "shortcut": save_shortcut, "delete": delete_item, "reorder": reorder, "group": save_group,
     "request": save_request, "request-action": request_action, "target": update_target,
@@ -5716,7 +5792,7 @@ POST_ROUTES = {
     "issue": save_issue, "issue-action": issue_action, "issue-meta": issue_meta, "issue-report": issue_report,
     "safety": save_safety, "safety-action": safety_action, "safety-report": safety_report, "loss-rates": save_loss_rates, "loss-report": loss_report,
     "evidence-remove": remove_evidence, "evidence-open": open_evidence, "evidence-pack": pack_evidence,
-    "backup-json": backup_json, "restore-json": restore_json, "merge-json": merge_json, "daylog-save": save_daylog,
+    "backup-json": backup_json, "restore-json": restore_json, "merge-json": merge_json, "daylog-save": save_daylog, "dayform-save": save_day_form, "daylog-work": day_work,
     "sync": sync_now, "sync-connect": sync_connect, "sync-disconnect": sync_disconnect, "sync-request": sync_request_setting, "hide-event": hide_event,
     "quit": lambda body: {},
 }

@@ -12,7 +12,6 @@
     --panel:rgba(13,16,36,.58); --line:rgba(170,180,255,.13); --line2:rgba(170,180,255,.28); --hover:rgba(150,165,255,.08);
     --red:#ff8296; --ok:#7fe3c0; --warn:#ffd08a;
     --solid:#0c1028; --field:#070a1a;
-
     --num:"Bahnschrift","Segoe UI Variable Display","Segoe UI",sans-serif;
   }
   /* 배경색은 시각에 따라 스크립트가 서서히 바꿈. 아래는 처음 값(밤) */
@@ -86,6 +85,7 @@
   .btitem{margin-bottom:8px}
   .dlcols{flex:1;min-height:0;display:grid;grid-template-columns:46% minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:14px;padding:10px 14px 14px}
   .dlside,.dlmain{display:flex;flex-direction:column;gap:8px;min-height:0}.dlside .scroll{flex:1}
+  .dlbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.dlbar .dlday{margin:0}
   .dlday{display:flex;gap:8px;align-items:center;white-space:nowrap}.dlday input{width:180px}
   #dlSearch{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line2);border-radius:999px;padding:8px 14px}
   #dlText{flex:1;min-height:240px;resize:none;line-height:1.8}
@@ -143,6 +143,8 @@
   .head small{font:300 11px var(--num);letter-spacing:.26em;color:var(--muted)}
   .head .btn{font-size:12px;padding:1px 11px}
   .scroll{overflow:auto;padding:0 8px 10px;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+  .group.quiet{padding-top:9px;padding-bottom:3px;font-weight:500;opacity:.8}
+  .group.quiet span{font-weight:400;opacity:.8}
   .group{display:flex;align-items:center;gap:10px;padding:11px 10px 4px;font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.06em}
   .group::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line),transparent)}
   .group.late{color:var(--red)} .group.today{color:var(--b)} .group.soon{color:var(--warn)}
@@ -319,12 +321,14 @@
   dialog{width:min(560px,92vw);max-height:88vh;overflow:auto;background:var(--solid);color:var(--ink);border:1px solid var(--line2);border-radius:10px;box-shadow:0 0 40px color-mix(in srgb,var(--a) 30%,transparent);padding:20px}
   dialog::backdrop{background:rgba(2,3,10,.72)}
   /* 달력 크게 보기 */
-  #bigCal{width:min(1500px,98vw);height:94vh;max-height:94vh;padding:12px;overflow:hidden}
-  #bigCal[open]{display:flex;flex-direction:column}
+  #bigCal{display:flex;flex-direction:column;min-height:0}
+  #bigCal .bchead{flex:1;margin:0}
+  #bigCal .bcbody{margin:10px 14px 14px}
+  #bigCal .bchead small{display:inline!important;font-size:12px;color:var(--muted);letter-spacing:0;text-transform:none}
+  @media (max-width:1200px){#bigCal .bchead small{display:none!important}}
   .bchead{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
   .bchead b{font-size:16px;min-width:200px}
   .bchead .sp{flex:1}
-  .bchead .msg{font-size:12px;color:var(--a)}
   .bchead .on{background:color-mix(in srgb,var(--a) 28%,transparent)}
   .bcbody{flex:1;min-height:0;overflow:auto;position:relative}
   .bcrow{display:grid;grid-template-columns:46px repeat(var(--n,7),minmax(0,1fr))}
@@ -359,9 +363,10 @@
   .bchip.task{background:color-mix(in srgb,#5fd68a 24%,var(--solid));border-color:#5fd68a}
   .bchip.src{background:color-mix(in srgb,#e3b341 24%,var(--solid));border-color:#e3b341;cursor:pointer}
   .bchip.late{border-color:var(--red)}.bchip.done{opacity:.5;text-decoration:line-through}
-  .bmo{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+  .bmo{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:auto;grid-auto-rows:minmax(116px,1fr);gap:3px;min-height:100%}
   .bmo .dw{font-size:12px;text-align:center;color:var(--ink2);padding:2px}
   .bmc{min-height:116px;border:1px solid var(--line);border-radius:6px;padding:3px 4px;display:flex;flex-direction:column;gap:2px}
+  .bmc.drop{outline:2px dashed var(--a);outline-offset:-3px}
   .bmc.other{opacity:.45}.bmc.today{border:2px solid var(--a)}
   .bmc .n{font-size:12px;color:var(--ink2);text-align:left;background:none;border:0;padding:0;cursor:pointer}
   .bmc .more{font-size:11px;color:var(--muted);background:none;border:0;text-align:left;padding:0;cursor:pointer}
@@ -396,6 +401,9 @@
   .eyebrow{font-weight:400; font-size:12px; letter-spacing:.04em}
   .tab-only{display:none}
   #saying{font-size:12px;line-height:1.35;color:var(--a);max-width:440px}
+  #edOnceRow[hidden]{display:none}
+  .donerow .mini{margin-left:6px;border:1px solid var(--line2);background:transparent;color:inherit;border-radius:999px;padding:1px 10px;font-size:12px;cursor:pointer}
+  .donerow .mini:hover{background:rgba(58,165,246,.14);border-color:rgba(58,165,246,.6)}
   #briefDlg{width:min(600px,94vw);padding:0;overflow:hidden;font-family:"Pretendard","Noto Sans KR","Segoe UI Variable Text","Malgun Gothic",system-ui,sans-serif;letter-spacing:-.01em;line-height:1.5}
   #briefDlg .bhead small{font-family:var(--num);font-weight:500;letter-spacing:.14em}
   #briefDlg .bhead b{font-weight:800;letter-spacing:-.03em}
@@ -623,6 +631,7 @@
   .pane[hidden]{display:none}
   @media (max-width:1100px){.btrow{grid-template-columns:1fr 1fr}.btcols{grid-template-columns:1fr;grid-template-rows:auto}#btSplit{display:none}}
   @media (max-width:1100px){.body{flex-direction:column}.rail{flex-direction:row;width:auto}.tab{padding:7px 18px}}
+  @media (max-width:600px){.rail{padding:6px;gap:2px}.tab{flex:1;min-width:0;padding:7px 2px;white-space:nowrap;font-size:12px}.bchead b{min-width:0}}
 
   /* 좁은 화면: 탭이 차지하는 만큼 칸 제목 줄을 촘촘하게 */
   @media (min-width:1101px) and (max-width:1450px){
@@ -1024,6 +1033,7 @@
   :root[data-theme="arc"] .card{box-shadow:inset 0 0 26px rgba(88,200,255,.09)}
 
   /* ---------- 모던: 밝고 깔끔한 판 (은은한 그림자, 둥근 카드, 한 가지 포인트 색) ---------- */
+  :root[data-theme="modern"] :is(input,select,textarea){color-scheme:light!important}
   :root[data-theme="modern"]{color-scheme:light;
     --bg:#f3f4f8!important;--ink:#161a26!important;--ink2:#434a5e!important;--muted:#788095!important;
     --panel:#fff!important;--solid:#fff!important;--field:#f2f4f9!important;
@@ -1198,13 +1208,14 @@
   <div class="body">
   <nav class="rail glass" aria-label="화면 선택">
     <button type="button" class="tab" data-tab="work" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M8 3v4M16 3v4M8 14h3M8 17h6"/></svg>업무</button>
+    <button type="button" class="tab" data-tab="cal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M8 3v4M16 3v4M9.3 10v10M14.7 10v10M4 15h16"/></svg>달력</button>
     <button type="button" class="tab" data-tab="task"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6l2 2 3-3M4 12l2 2 3-3M4 18l2 2 3-3M12 7h8M12 13h8M12 19h8"/></svg>Task<b id="btBadge" hidden></b></button>
     <button type="button" class="tab" data-tab="meeting"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"/></svg>회의록</button>
     <button type="button" class="tab" data-tab="diary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h12a2 2 0 012 2v14H7a2 2 0 01-2-2zM5 18a2 2 0 012-2h12M9 8h6M9 11h4"/></svg>업무일지</button>
   </nav>
   <div class="pane" id="paneWork">
   <section class="stats">
-    <div class="stat late glass"><span><small>OVERDUE</small>지연</span><b id="sLate">–</b></div>
+    <div class="stat late glass"><span><small>OVERDUE</small><span id="sLateName">지연</span></span><b id="sLate">–</b></div>
     <div class="stat glass"><span><small>TODAY</small>오늘 할 일</span><b id="sToday">–</b></div>
     <div class="stat glass"><span><small id="nextKey">NEXT</small><span class="next-title" id="nextTitle">다음 일정</span></span><b id="sEvent">–</b></div>
     <div class="stat glass"><span><small>THIS WEEK</small>이번 주 남음</span><b id="sWeek">–</b></div>
@@ -1231,7 +1242,7 @@
       <div class="scroll" id="requests"></div>
     </section>
     <section class="card glass" data-col="calendar">
-      <div class="head"><i></i><h2>달력</h2><span class="tools"><button class="btn" id="bigOpen" type="button" title="월간·주간 시간표를 크게 보기. 주간에서는 일정을 끌어서 시간·날짜를 바꿔요">크게 보기</button></span></div>
+      <div class="head"><i></i><h2>달력</h2><span class="tools"><button class="btn" id="bigOpen" type="button" title="달력 탭으로 가기 (Alt+2). 주간에서는 일정을 끌어서 시간·날짜를 바꿔요">크게 보기</button></span></div>
       <div class="cal" id="cal"></div>
       <div class="scroll" id="calDay"></div>
     </section>
@@ -1318,6 +1329,9 @@
       <div class="scroll" id="fieldList"></div>
     </section>
   </div>
+  <div class="pane" id="paneCal" hidden>
+    <section class="card glass isscard" id="bigCal"><div class="head"><i></i><h2>달력</h2><div class="bchead" id="bcHead"></div></div><div class="bcbody" id="bcBody"></div></section>
+  </div>
   <div class="pane" id="paneMeeting" hidden>
     <section class="card glass isscard">
       <div class="head"><i></i><h2>회의록</h2><span class="tools">
@@ -1338,7 +1352,7 @@
       <div class="dlcols">
         <div class="dlside"><div class="dlpick"><select id="dlYear" aria-label="연도"></select></div><input type="search" id="dlSearch" aria-label="일지 검색" placeholder="내용·이름 검색"><div class="scroll" id="dlList"></div></div>
         <div class="dlmain">
-          <label class="dlday">날짜<input type="date" id="dlDate"></label>
+          <div class="dlbar"><label class="dlday">날짜<input type="date" id="dlDate"></label><button class="btn" type="button" id="dlForm">양식 넣기</button><button class="btn" type="button" id="dlPull">한 일 가져오기</button></div>
           <textarea id="dlText" maxlength="20000" aria-label="업무일지" placeholder="기록할 것만 간단히 적어요"></textarea>
         </div>
       </div>
@@ -1615,7 +1629,6 @@
   </form>
 </dialog>
 
-<dialog id="bigCal" aria-label="달력 크게 보기"><div class="bchead" id="bcHead"></div><div class="bcbody" id="bcBody"></div></dialog>
 <dialog id="editing">
   <form id="editingForm">
     <h3 id="edHead"></h3>
@@ -1634,6 +1647,7 @@
     </div>
     <label class="check"><input type="checkbox" id="edImportant">중요</label>
     <label>반복<select id="edRepeat"><option value="">반복 안 함</option><option value="daily">매일</option><option value="weekly">매주</option><option value="monthly">매월</option></select></label>
+    <label class="check" id="edOnceRow" hidden><input type="checkbox" id="edOnce" checked> 이번 회차만 옮기기 (다음 회차는 원래 매월 날짜 그대로)</label>
     <label>메모<textarea id="edMemo" rows="3"></textarea></label>
     <div class="error" id="edError"></div>
     <div class="actions"><button class="btn" type="button" id="edDelete">삭제</button><span class="spacer"></span>
@@ -1818,6 +1832,8 @@
   <div class="error" id="settingsError"></div>
 
   <section data-pane="common">
+    <h4>프로그램 정보</h4>
+    <p id="verInfo"></p>
     <h4>화면 테마</h4>
     <label>테마<select id="setTheme"><option value="modern">모던 (밝고 깔끔)</option><option value="mdark">모던 다크</option><option value="auto">자동 (윈도우 설정 따라감)</option><option value="">우주 화면</option><option value="gray">회색톤 (우주 배경 + 회색 칸)</option><option value="plain">우주 빼고 회색톤</option><option value="arc">아크 HUD</option></select></label>
     <h4>자료 저장과 백업</h4>
@@ -1856,7 +1872,7 @@
       <div class="actions"><button class="btn" type="button" id="alNew">새로 적기</button><button class="btn primary" id="alSave">알림 저장</button></div>
     </form>
     <label>알림 시각<input type="time" id="alTime"></label>
-    <label class="check"><input type="checkbox" id="briefOn"> 아침 브리핑 (그 시각에 오늘 일정·마감·진행 중인 것을 한 번에 보여 줘요. 휴일은 건너뛰어요)</label>
+    <label class="check"><input type="checkbox" id="briefOn"> 아침 브리핑 (그 시각에 오늘 일정·마감·진행 중인 것을 한 번에 보여 줘요. 일요일은 건너뛰어요)</label>
     <div class="actions"><button class="btn" type="button" id="briefTest">브리핑 지금 보기</button></div>
     <label>좌상단 문구 · 서양 철학자 (한 줄에 하나, 날마다 바뀌어요)<textarea id="alQuotes" rows="6" maxlength="20000"></textarea></label>
     <label>추가 휴일 (한 줄에 하나, 예: 2028-01-26)<textarea id="alHolidays" rows="3" maxlength="5000" placeholder="임시공휴일·회사 휴일. 2028년부터의 공휴일도 여기에 적어요"></textarea></label>
@@ -1906,7 +1922,15 @@
   </section>
 
   <section data-pane="diary">
-    <p>업무일지에는 설정할 항목이 없어요.</p>
+    <h4>일지 기본 양식</h4>
+    <p>빈 날짜에서 [양식 넣기]를 누르면 들어가요. 비워 두면 그 버튼이 안 보여요.</p>
+    <label>양식<textarea id="dfText" rows="9" maxlength="5000"></textarea></label>
+    <h4>한 일 가져오기</h4>
+    <p>[한 일 가져오기]를 누르면 고른 날짜의 것을 일지에 넣어요. 양식에 '한 일'이 들어간 줄이 있으면 그 아래에, 없으면 맨 끝에 넣어요.</p>
+    <label class="check"><input type="checkbox" data-pull="event"> 그날 일정</label>
+    <label class="check"><input type="checkbox" data-pull="task"> 그날 완료한 할 일</label>
+    <label class="check"><input type="checkbox" data-pull="bigtask"> 그날 보관함으로 보낸 Task</label>
+    <div class="actions"><button class="btn primary" type="button" id="dfSave">일지 설정 저장</button></div>
   </section>
 
   <section data-pane="machine">
@@ -1963,7 +1987,8 @@
 const SESSION = 'tablet';
 const IS_TAB = SESSION === 'tablet';
 if (IS_TAB) document.head.append(Object.assign(document.createElement('style'), {textContent: '.tab-only{display:revert!important}'}));   // 메일로 보내기는 태블릿에서만
-const PAGE_VERSION = '472b0a8c976d';
+const PAGE_VERSION = '93adbcff9ce9';
+const RELEASE = '2026.12.28-5';   // 업데이트 번호: 새 판을 보낼 때마다 올려요 (메일 본문에도 같은 번호를 적어요)
 // 이전 프로그램이 켜진 채 새 화면 파일만 읽힌 경우
 const staleText = () => store && store.version !== PAGE_VERSION
   ? '이전 버전 프로그램이 아직 켜져 있어서 저장이 제대로 안 돼요. [설정] → [대시보드 프로그램 종료]를 누른 뒤, 새 폴더의 "대시보드 시작" 파일을 다시 실행하세요.'
@@ -2283,13 +2308,24 @@ function doneSection(box, key){
       box.append(el('div','doneday', (shown === today ? '오늘 · ' : shown === yesterday ? '어제 · ' : '') + label(shown)));
     }
     const row = el('div','donerow');
+    const revive = async () => { if (await act('reopen-todo', {taskId: t.id}, '다시 살렸어요. 목록으로 돌아왔어요.')) { doneStale = true; await load(true); scheduleSync(); } };
     row.append(el('span','name', t.title), el('small','', `${t.doneTime} · ${t.list}`));
-    onMenu(row, () => [['제목 복사', () => copy(t.title)], '-', ['삭제', async () => {
+    if (!t.source) { const b = el('button', 'mini', '되살리기'); b.type = 'button'; b.title = '완료를 취소하고 목록으로 되돌려요'; b.onclick = revive; row.append(b); }
+    onMenu(row, () => [...(t.source ? [] : [['되살리기', revive]]), ['제목 복사', () => copy(t.title)], '-', ['삭제', async () => {
       if (confirm(`'${t.title}' 할 일을 삭제할까요?\n되돌리기로 살릴 수 있어요.`) && await act('delete-task', {taskId: t.id})) { await load(true); scheduleSync(); }
     }, 'danger']]);
     box.append(row);
   }
   if (doneList.more.includes(key)) box.append(emptyRow('200건까지만 보여요.'));
+}
+// 맨 위 '지연': 할 일과 Task 를 더한 수
+let lateTodos = [];
+function drawLate(){
+  if (!data?.connected) return;
+  const today = iso(new Date()), big = bigTasks().filter(b => !b.done && b.due && b.due < today).length;
+  const todo = lateTodos.filter(t => !pending.has(t.id) && !finished.has(t.id)).length;
+  $('sLate').textContent = todo + big;
+  $('sLateName').textContent = big ? `지연 (할 일 ${todo} · Task ${big})` : '지연';
 }
 function renderTasks(){
   syncHistoryButtons();
@@ -2322,7 +2358,7 @@ function renderTasks(){
     if (!items.length) box.append(emptyRow(name === '이번 주' && tasks.some(t => inWeek(t, today, sunday)) ? '위 칸에 있는 것 말고는 없습니다.' : '할 일이 없습니다.'));
     items.forEach(t => box.append(taskRow(t, today)));
   }
-  $('sLate').textContent = count(everyTask.filter(t => isLate(t, today)));
+  lateTodos = everyTask.filter(t => isLate(t, today)); drawLate();
   $('sToday').textContent = count(everyTask.filter(t => isToday(t, today)));
   $('sWeek').textContent = count(everyTask.filter(t => inWeek(t, today, sunday)));
   // 나머지(그 뒤의 일, 날짜 없는 일)는 접어 두고, 여기서도 오늘로 올릴 수 있게
@@ -2639,8 +2675,15 @@ async function openEdit(item, kind){
   editState = {item, kind, before: detail.values, repeat: detail.repeat};
   $('edHead').textContent = kind === 'task' ? '할 일 수정' : '일정 수정';
   $('edNote').textContent = detail.repeat ? '반복 항목이에요. 바꾼 내용은 앞으로의 반복에도 적용돼요.' : '';
-  fillEdit(detail.values); $('edError').textContent = ''; $('editing').showModal(); $('edTitle').focus();
+  fillEdit(detail.values); $('edError').textContent = ''; $('edOnce').checked = true; showOnce(); $('editing').showModal(); $('edTitle').focus();
 }
+// 매월 반복 항목의 날짜를 바꾸면 "이번 회차만" 옮길지 고르게 함
+function showOnce(){
+  const b = editState?.before, monthly = b?.repeat === 'monthly' && $('edRepeat').value === 'monthly' && !!$('edDate').value && $('edDate').value !== b.date;
+  $('edOnceRow').hidden = !monthly;
+  if ($('edNote') && b?.repeat === 'monthly') $('edNote').textContent = monthly ? '' : '매월 반복 항목이에요. 날짜를 바꾸면 이번 회차만 옮길지 고를 수 있어요.';
+}
+for (const id of ['edDate', 'edRepeat']) $(id).addEventListener('change', showOnce);
 $('edAllDay').onchange = () => {
   toggleAllDay();
   if (!$('edAllDay').checked && !$('edStart').value) { $('edStart').value = '09:00'; $('edEnd').value = editState.kind === 'event' ? '10:00' : ''; resetEditClock(); }
@@ -2670,11 +2713,12 @@ $('editingForm').onsubmit = ev => {
   if (after.end && after.date === after.endDate && after.end <= after.start) return $('edError').textContent = '끝 시간은 시작 시간보다 늦어야 해요.';
   if (Object.keys(after).every(k => after[k] === before[k])) { $('editing').close(); return toast('바꾼 내용이 없어요.'); }
   if (after.repeat && !after.date) return $('edError').textContent = '반복하려면 날짜를 골라 주세요.';
+  const once = !$('edOnceRow').hidden && $('edOnce').checked;
   $('editing').close();
-  queueEdit(item, kind, before, after);
+  queueEdit(item, kind, before, after, once);
 };
-function queueEdit(item, kind, before, after){
-  edits.set(item.id, {item, kind, before, after, at: Date.now(), timer: setTimeout(() => sendEdit(item.id), UNDO_MS)});
+function queueEdit(item, kind, before, after, once){
+  edits.set(item.id, {item, kind, before, after, once, at: Date.now(), timer: setTimeout(() => sendEdit(item.id), UNDO_MS)});
   toast('5초 뒤 저장해요. 취소하려면 [취소] 또는 Ctrl+Z.', UNDO_MS);
   redrawItems();
 }
@@ -2683,9 +2727,9 @@ function cancelEdit(id){
   clearTimeout(entry.timer); edits.delete(id); redrawItems(); toast('수정을 취소했어요.');
 }
 async function sendEdit(id){
-  const entry = edits.get(id), {item, kind, before, after} = entry; entry.sending = true; renderWaiting();
+  const entry = edits.get(id), {item, kind, before, after, once} = entry; entry.sending = true; renderWaiting();
   try {
-    await api('edit-task', {taskId: item.id, before, after});
+    await api('edit-task', {taskId: item.id, before, after, once: !!once});
     toast('저장했어요.'); await load(); await loadState();
     edits.delete(id);
   } catch (e) {
@@ -2700,11 +2744,11 @@ $('edDelete').onclick = () => { const {item, kind} = editState; $('editing').clo
 // 할 일 날짜 미루기: 내일 / 다음 주(원래 날짜와 오늘 중 늦은 날에서 7일 뒤)
 const delayItems = t => t.source ? [] : [['내일로 미루기', () => delayTask(t, false)], ['다음 주로 미루기', () => delayTask(t, true)]];
 async function delayTask(t, week){
-  if (t.repeat && !confirm('반복 항목이에요. 바꾼 날짜가 앞으로의 모든 반복에 적용돼요.\n계속할까요?')) return;
   try {
     const before = (await api('task-detail', {taskId: t.id})).values, today = iso(new Date());
+    if (t.repeat && before.repeat !== 'monthly' && !confirm('반복 항목이에요. 바꾼 날짜가 앞으로의 모든 반복에 적용돼요.\n계속할까요?')) return;
     const day = week ? moveDays(before.date > today ? before.date : today, 7) : moveDays(today, 1);
-    await api('edit-task', {taskId: t.id, before, after: {...before, date: day, endDate: day}});
+    await api('edit-task', {taskId: t.id, before, after: {...before, date: day, endDate: day}, once: before.repeat === 'monthly'});
     await load(); await loadState(); toast(`${label(day)}로 옮겼어요. Ctrl+Z로 되돌릴 수 있어요.`);
   } catch (e) { toast(e.message, 4500); }
 }
@@ -2896,7 +2940,22 @@ function renderEvents(){
     }
     if (n === 0 && !marked) mark();
   };
-  for (let n = 0; n < EVENT_DAYS; n++) drawDay(n, n === 0 ? today : on(iso(plus(n))));
+  // 일정이 없는 날이 이어지면 날짜마다 적지 않고 한 줄로 묶음
+  let gap = [];
+  const flushGap = () => {
+    if (!gap.length) return;
+    const first = iso(plus(gap[0])), last = iso(plus(gap[gap.length - 1]));
+    const line = el('div', 'group quiet', (gap[0] === 1 ? '내일 · ' : '') + label(first) + (gap.length > 1 ? ` ~ ${label(last)}` : ''));
+    line.append(el('span', '', '일정 없음'));
+    box.append(line); gap = [];
+  };
+  for (let n = 0; n < EVENT_DAYS; n++) {
+    const every = n === 0 ? today : on(iso(plus(n)));
+    const shown = tagFilter.work ? every.filter(x => hashtags(x.e.title).includes(tagFilter.work)) : every;
+    if (n > 0 && !shown.length) { gap.push(n); continue; }
+    flushGap(); drawDay(n, every);
+  }
+  flushGap();
   // 그다음 7일은 접어 두고, 펼치면 일정이 있는 날만
   const later = Array.from({length: MORE_DAYS}, (_, i) => ({n: EVENT_DAYS + i, items: on(iso(plus(EVENT_DAYS + i)))})).filter(d => d.items.length);
   const moreOpen = !!keep('eventMoreOpen', false), count = new Set(later.flatMap(d => d.items.map(x => x.e.id))).size;
@@ -3389,30 +3448,14 @@ function renderCalendar(){
 
 // ---------------------------------------------------------------- 달력 크게 보기 (월간 · 주간 시간표, 끌어서 수정·복제)
 const HOUR_PX = 48, SNAP = 15, DEF_FROM = 6, DEF_TO = 20;
-let bigMode = keep('bigMode', 'week'), bigDay = iso(new Date()), bigBack = false, bigDrag = null;
+let bigMode = keep('bigMode', 'week'), bigDay = iso(new Date()), bigDrag = null;
 const weekStart = day => moveDays(day, -toDate(day).getDay());
 const fmtMin = m => m >= 1440 ? '23:59' : clockText(m);
-const bigNote = text => { const m = $('bcMsg'); if (m) m.textContent = text; toast(text, 4000); };
-function openBig(){
-  if (!data?.connected) return toast('아직 불러오는 중이에요.');
-  if (!$('bigCal').open) $('bigCal').showModal();
-  renderBig();
-}
-function refreshBig(){ if ($('bigCal').open && !bigDrag) renderBig(); }
-$('bigOpen').onclick = openBig;
-// 수정 창·추가 창을 열 때는 크게 보기를 잠시 닫았다가, 창이 닫히면 다시 열어 줌
-$('editing').addEventListener('close', () => { if (bigBack) { bigBack = false; openBig(); } });
-function clickItem(item, kind){
-  $('bigCal').close();
-  if (item.source) return showSource(item);
-  bigBack = true;
-  Promise.resolve(openEdit(item, kind)).then(() => { if (bigBack && !document.querySelector('dialog[open]')) { bigBack = false; openBig(); } });
-}
-function addFromBig(preset){
-  $('bigCal').close(); bigBack = true; openAdd(preset);
-  if (!$('adding').open) { bigBack = false; openBig(); }
-}
-$('adding').addEventListener('close', () => { if (bigBack) { bigBack = false; openBig(); } });
+const bigNote = text => toast(text, 4000);
+function refreshBig(){ if (!$('paneCal').hidden && !bigDrag) renderBig(); }
+$('bigOpen').onclick = () => showTab('cal');
+const clickItem = (item, kind) => item.source ? showSource(item) : openEdit(item, kind);
+const addFromBig = preset => openAdd(preset);
 async function duplicateItem(item, kind, extra = {}){
   try {
     const made = await api('duplicate-task', {taskId: item.id, ...extra});
@@ -3427,16 +3470,16 @@ async function duplicateAndEdit(item, kind){
 }
 // 끌어서 바꾸기: 며칠 옮길지(shift)와 새 시간(s, f 분 단위; 없으면 그대로)
 async function commitMove(item, kind, shift, s, f, copy){
-  if (!copy && item.repeat && !confirm('반복 항목이에요. 바꾼 내용이 앞으로의 모든 반복에 적용돼요.\n계속할까요?')) return renderBig();
   try {
     if (copy) {
       const made = await duplicateItem(item, kind, {shift, ...(s == null ? {} : {start: fmtMin(s), end: fmtMin(f)})});
       if (made) bigNote('복제했어요. Ctrl+Z로 되돌릴 수 있어요.');
     } else {
-      const before = (await api('task-detail', {taskId: item.id})).values;
+      const before = (await api('task-detail', {taskId: item.id})).values, monthly = before.repeat === 'monthly';
+      if (item.repeat && !monthly && !confirm('반복 항목이에요. 바꾼 내용이 앞으로의 모든 반복에 적용돼요.\n계속할까요?')) return renderBig();
       const after = {...before, date: moveDays(before.date, shift), endDate: moveDays(before.endDate || before.date, shift)};
       if (s != null) { after.start = fmtMin(s); after.end = fmtMin(f); }
-      await api('edit-task', {taskId: item.id, before, after});
+      await api('edit-task', {taskId: item.id, before, after, once: monthly});
       await load(); await loadState();
       bigNote('바꿨어요. Ctrl+Z로 되돌릴 수 있어요.');
     }
@@ -3448,11 +3491,11 @@ function bigMenu(item, kind){
   const done = pending.has(item.id);
   return [
     ['수정', () => clickItem(item, kind)],
-    ['복제', () => { $('bigCal').close(); bigBack = true; Promise.resolve(duplicateAndEdit(item, kind)).then(() => { if (bigBack && !document.querySelector('dialog[open]')) { bigBack = false; openBig(); } }); }],
+    ['복제', () => duplicateAndEdit(item, kind)],
     [done ? '완료 취소' : '완료 처리', () => toggleTask(item, !done)],
     ['제목 복사', () => copy(item.title)],
     '-',
-    ['삭제', () => { $('bigCal').close(); askDelete(item, kind); openBig(); }, 'danger'],
+    ['삭제', () => askDelete(item, kind), 'danger'],
   ];
 }
 function bigItems(day){
@@ -3475,8 +3518,8 @@ function layoutDay(list){
   }
   close();
 }
-function overDay(x, cols){
-  const c = cols.find(col => { const r = col.getBoundingClientRect(); return x >= r.left && x < r.right; });
+function overDay(x, cols, y){   // y 는 월간처럼 칸이 여러 줄일 때만
+  const c = cols.find(col => { const r = col.getBoundingClientRect(); return x >= r.left && x < r.right && (y == null || (y >= r.top && y < r.bottom)); });
   return c?.dataset.day;
 }
 // 위·아래 끝을 끌면 시간, 가운데를 끌면 시간과 날짜. Alt를 누른 채 놓으면 복제
@@ -3513,13 +3556,13 @@ function startBlockDrag(ev, e, blk, cols, from, to, s0, f0, day0){
   addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
 }
 // 종일 줄의 항목: 좌우로 끌어 날짜만 바꿈
-function startChipDrag(ev, item, kind, day0, cells){
+function startChipDrag(ev, item, kind, day0, cells, month){
   if (ev.button !== 0) return;
   ev.preventDefault();
   const d = bigDrag = {x0: ev.clientX, y0: ev.clientY, day: day0, moved: false, alt: ev.altKey};
   const move = m => {
     if (!d.moved && Math.abs(m.clientX - d.x0) < 4 && Math.abs(m.clientY - d.y0) < 4) return;
-    d.moved = true; d.alt = m.altKey; d.day = overDay(m.clientX, cells) || d.day;
+    d.moved = true; d.alt = m.altKey; d.day = month ? overDay(m.clientX, cells, m.clientY) || day0 : overDay(m.clientX, cells) || d.day;
     cells.forEach(c => c.classList.toggle('drop', c.dataset.day === d.day));
   };
   const up = () => {
@@ -3602,16 +3645,20 @@ function renderBigWeek(body){
 function renderBigMonth(body){
   const base = toDate(bigDay), y = base.getFullYear(), m = base.getMonth(), today = iso(new Date());
   const lead = new Date(y, m, 1).getDay(), cells = Math.ceil((lead + new Date(y, m + 1, 0).getDate()) / 7) * 7;
-  const grid = el('div', 'bmo');
+  const grid = el('div', 'bmo'), boxes = [];
   week.forEach(w => grid.append(el('div', 'dw', w)));
   for (let i = 0; i < cells; i++) {
     const d = new Date(y, m, 1 - lead + i), day = iso(d), it = bigItems(day);
     const list = [...it.timed.map(e => [e, 'event']), ...it.allday.map(e => [e, 'event']), ...it.tasks.map(t => [t, 'task'])];
     const cell = el('div', 'bmc' + (d.getMonth() !== m ? ' other' : '') + (day === today ? ' today' : ''));
+    cell.dataset.day = day; boxes.push(cell);
     cell.append(button('n', `${d.getDate()}`, () => { bigMode = 'week'; remember('bigMode', bigMode); bigDay = day; renderBig(); }));
     for (const [item, kind] of list.slice(0, 4)) {
       const b = el('button', `bchip ${kind === 'task' ? 'task' : ''}${item.source ? ' src' : ''}`, `${item.time ? item.time + ' ' : ''}${item.title}`);
-      b.type = 'button'; b.title = item.title; b.onclick = () => clickItem(item, kind); b.style.cursor = 'pointer';
+      b.type = 'button'; b.title = item.title + (item.source ? '' : '\n끌어서 날짜 바꾸기 (시간은 그대로) · Alt+끌기 복제');
+      // 끌면 날짜만 옮기고, 그냥 누르면 수정 창 (키보드 Enter 는 click 으로 옴)
+      b.onclick = ev => { if (item.source || !ev.detail) clickItem(item, kind); };
+      if (!item.source) b.onpointerdown = ev => startChipDrag(ev, item, kind, day, boxes, true);
       onMenu(b, () => bigMenu(item, kind)); cell.append(b);
     }
     if (list.length > 4) cell.append(button('more', `+${list.length - 4}건`, () => { bigMode = 'week'; remember('bigMode', bigMode); bigDay = day; renderBig(); }));
@@ -3623,16 +3670,14 @@ function renderBigMonth(body){
 }
 function renderBig(){
   const body = $('bcBody'), top = body.scrollTop, hadScroll = body.dataset.scrolled === '1';
-  const head = $('bcHead'), msg = $('bcMsg')?.textContent || '';
+  const head = $('bcHead');
   body.replaceChildren(); body.classList.toggle('dayone', bigMode === 'day');
   const title = bigMode === 'month' ? renderBigMonth(body) : renderBigWeek(body);
   const step = n => { const d = toDate(bigDay); bigDay = bigMode === 'week' ? moveDays(bigDay, 7 * n) : bigMode === 'day' ? moveDays(bigDay, n) : iso(new Date(d.getFullYear(), d.getMonth() + n, 1)); renderBig(); };
   const mode = (name, text) => { const b = button('tool' + (bigMode === name ? ' on' : ''), text, () => { bigMode = name; remember('bigMode', name); renderBig(); }); return b; };
-  const message = el('span', 'msg', msg); message.id = 'bcMsg';
   head.replaceChildren(mode('month', '월'), mode('week', '주'), mode('day', '일'), button('tool', '‹', () => step(-1)), el('b', '', title), button('tool', '›', () => step(1)),
-    button('tool', '오늘', () => { bigDay = iso(new Date()); renderBig(); }), message, el('span', 'sp'),
-    el('small', '', bigMode !== 'month' ? '끌어서 시간·날짜 수정 · 위아래 끝=길이 · Alt+끌기=복제 · 빈 곳 끌기=새 일정' : '날짜를 누르면 그 주로 이동'),
-    button('tool', '닫기', () => $('bigCal').close()));
+    button('tool', '오늘', () => { bigDay = iso(new Date()); renderBig(); }), el('span', 'sp'),
+    el('small', '', bigMode !== 'month' ? '끌어서 시간·날짜 수정 · 위아래 끝=길이 · Alt+끌기=복제 · 빈 곳 끌기=새 일정' : '끌어서 날짜 바꾸기 · 날짜 숫자를 누르면 그 주로 이동'));
   head.querySelectorAll('button')[0].setAttribute('aria-label', '월간'); head.querySelectorAll('button')[1].setAttribute('aria-label', '주간'); head.querySelectorAll('button')[2].setAttribute('aria-label', '일간');
   if (bigMode !== 'month') body.scrollTop = hadScroll ? top : Math.max(0, (Math.max(8, 0) - Math.min(DEF_FROM, 6)) * HOUR_PX - 20);
   else body.scrollTop = 0;
@@ -3663,7 +3708,7 @@ addEventListener('keydown', ev => {
   if (!(ev.ctrlKey || ev.metaKey) || ev.altKey) return;
   const key = ev.code;   // 한글 입력 상태에서도 동작하도록 자판 위치로 확인
   if (key === 'KeyK') { ev.preventDefault(); return openSearch(); }
-  if (document.querySelector('dialog[open]:not(#bigCal)') || ev.target.matches('input:not([type=checkbox]),textarea')) return;
+  if (document.querySelector('dialog[open]') || ev.target.matches('input:not([type=checkbox]),textarea')) return;
   if (key === 'KeyZ' && !ev.shiftKey) { ev.preventDefault(); step('undo'); }
   else if (key === 'KeyY' || (key === 'KeyZ' && ev.shiftKey)) { ev.preventDefault(); step('redo'); }
 });
@@ -3671,10 +3716,11 @@ addEventListener('keydown', ev => {
 // ---------------------------------------------------------------- 왼쪽 탭
 function showTab(name){
   for (const b of document.querySelectorAll('.tab')) b.dataset.tab === name ? b.setAttribute('aria-current','page') : b.removeAttribute('aria-current');
-  $('paneWork').hidden = name !== 'work'; $('paneTask').hidden = name !== 'task'; $('paneIssue').hidden = name !== 'issue'; $('paneMachine').hidden = name !== 'machine'; $('paneMeeting').hidden = name !== 'meeting'; $('paneSafety').hidden = name !== 'safety'; $('paneDiary').hidden = name !== 'diary';
+  $('paneWork').hidden = name !== 'work'; $('paneCal').hidden = name !== 'cal'; $('paneTask').hidden = name !== 'task'; $('paneIssue').hidden = name !== 'issue'; $('paneMachine').hidden = name !== 'machine'; $('paneMeeting').hidden = name !== 'meeting'; $('paneSafety').hidden = name !== 'safety'; $('paneDiary').hidden = name !== 'diary';
   remember('tab', name);
   document.querySelector('.dock').hidden = name !== 'work';
   if (name === 'work') renderEvents();
+  if (name === 'cal') renderBig();
 }
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => showTab(b.dataset.tab));
 // Alt+N: Task·회의록 탭에서 새로 등록
@@ -3688,6 +3734,15 @@ addEventListener('keydown', ev => {
   if (add) return add.click();
   if (cols.tasks === 'off') setCol('tasks', 'normal');   // 업무 탭: 빠른 할 일 칸으로
   $('quickTitle').scrollIntoView({block: 'nearest'}); $('quickTitle').focus();
+});
+// Alt+S 일정 · Alt+T 할 일: 어느 탭에서든 [+ 추가]와 같은 등록 창. 달력 탭의 일간 보기에서는 보고 있는 날짜로
+const ADD_KEYS = {KeyS: 'event', KeyT: 'task'};
+for (const b of document.querySelectorAll('[data-new]')) { const k = b.dataset.new === 'event' ? 'Alt+S' : 'Alt+T'; b.title = k; b.setAttribute('aria-keyshortcuts', k); }
+addEventListener('keydown', ev => {
+  if (!ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey || !ADD_KEYS[ev.code]) return;
+  ev.preventDefault();
+  if (ev.repeat || document.querySelector('dialog[open]')) return;
+  hideMenu(); openAdd({kind: ADD_KEYS[ev.code], date: !$('paneCal').hidden && bigMode === 'day' ? bigDay : undefined});
 });
 // 창에서 Ctrl+Enter = 저장(등록) 단추. 설정 창은 칸마다 단추가 달라 제외
 addEventListener('keydown', ev => {
@@ -4479,7 +4534,7 @@ $('safetyCsv').onclick = () => {
   saveCsv('안전품질조치확인', [['구분','번호','날짜','협력사','조치 내용','담당자','조치 근거','근거 종류','근거 조항·내용','담당팀 확인','확인 요청일','확인일','확인자','담당팀 의견','비고','등록일','증빙 파일'],
     ...list.map(r => [SGROUP[r.group], slabel(r), r.date, r.vendor, r.content, r.owner, SBASIS[r.hasBasis], r.basis, r.basisDetail, SSTATE[r.confirm], r.askedAt, r.confirmedAt, r.confirmer, r.reply, r.note, r.created.replace('T',' '), fileNames(r).join(', ')])]);
 };
-showTab(['task','meeting','diary'].includes(keep('tab', 'work')) ? keep('tab', 'work') : 'work');
+showTab(['cal','task','meeting','diary'].includes(keep('tab', 'work')) ? keep('tab', 'work') : 'work');
 
 // ---------------------------------------------------------------- 장비 일정 (기계설치 탭)
 const EQ_COLS = [['gong','공종',72], ['name','기자재명',190], ['batch','차수',64], ['qty','수량',64], ['tags','태그번호',190], ['other','층',160], ['vendor','Vendor',110],
@@ -6271,7 +6326,7 @@ function renderBigTasks(){
   const all = bigTasks(), active = all.filter(b => !b.done).sort(btOrder), archived = all.filter(b => b.done).sort((a, b) => b.done.localeCompare(a.done));
   const today = iso(new Date()), late = active.filter(b => b.due && b.due < today).length;
   $('sBt').textContent = active.length; $('sBtCard').classList.toggle('late', late > 0);
-  $('btBadge').hidden = !active.length; $('btBadge').textContent = active.length; $('btBadge').classList.toggle('late', late > 0);
+  $('btBadge').hidden = !active.length; $('btBadge').textContent = active.length; $('btBadge').classList.toggle('late', late > 0); drawLate();
   // 업무 탭 아래: 마감이 가까운 4개
   $('btRow').hidden = !active.length;
   const near = active.slice(0, active.length > 4 ? 3 : 4).map(b => btCard(b, 'btmini'));
@@ -6579,7 +6634,7 @@ function renderDaylog(){
   const card1 = x => {
     const card = button('btitem', '', () => { dlDay = x.date; renderDaylog(); });
     const lines = x.text.split('\n').filter(s => s.trim());
-    const found = word ? lines.find(s => s.toLowerCase().includes(word)) : lines[0];
+    const found = word ? lines.find(s => s.toLowerCase().includes(word)) : lines.find(s => !/^\s*\[[^\]]*\]\s*$/.test(s)) || lines[0];
     card.append(el('span', '', (x.date === today ? '오늘 · ' : '') + label(x.date)), el('small', '', found || '아직 적은 것이 없어요'));
     card.setAttribute('aria-pressed', x.date === dlDay);
     if (x.text) onMenu(card, () => [['내용 복사', () => copy(x.text)], '-', ['삭제', () => {
@@ -6602,13 +6657,38 @@ function renderDaylog(){
   // 저장이 끝나지 않은 글이 있으면 그것을 보여 줌 (예전 값으로 되돌아가지 않게)
   const now = dlDraft.get(dlDay) ?? daylogs().find(x => x.date === dlDay)?.text ?? '';
   if ($('dlText').value !== now) $('dlText').value = now;
-  dlShown = dlDay; $('dlDate').value = dlDay;
+  dlShown = dlDay; $('dlDate').value = dlDay; showDlForm();
 }
+// 양식은 빈 날짜에만 넣을 수 있음
+function showDlForm(){ $('dlForm').hidden = !store?.dayForm?.text.trim() || !!$('dlText').value.trim(); }
+function putDaylog(day, text){ dlDraft.set(day, text); keepDraft(); renderDaylog(); return saveDaylog(day); }
+$('dlForm').onclick = async () => { if ($('dlText').value.trim()) return; await putDaylog(dlShown, store.dayForm.text); $('dlText').focus(); };
+$('dlPull').onclick = async () => {
+  const day = dlShown;
+  let lines; try { lines = (await api('daylog-work', {date: day})).lines; } catch (e) { return toast(e.message, 4500); }
+  const text = dlDraft.get(day) ?? daylogs().find(x => x.date === day)?.text ?? '', rows = text.split('\n');
+  const have = new Set(rows.map(x => x.trim())), fresh = lines.filter(x => !have.has(x));
+  if (!lines.length) return toast('이 날짜에 가져올 일정이나 완료한 일이 없어요.');
+  if (!fresh.length) return toast('이미 모두 들어 있어요.');
+  let at = rows.findIndex(x => /한\s*일/.test(x) && !/^\s*-/.test(x));
+  if (at < 0) { while (rows.length && !rows[rows.length - 1].trim()) rows.pop(); at = rows.length; }
+  else { at++; while (at < rows.length && /^(\s*-|\s+\S)/.test(rows[at])) at++; }
+  rows.splice(at, 0, ...fresh);
+  await putDaylog(day, rows.join('\n')); toast(`${fresh.length}건을 넣었어요. Ctrl+Z로 되돌릴 수 있어요.`);
+};
+function fillDayForm(){
+  const f = store?.dayForm; if (!f) return;
+  $('dfText').value = f.text; for (const c of document.querySelectorAll('[data-pull]')) c.checked = f.pull.includes(c.dataset.pull);
+}
+$('dfSave').onclick = async () => {
+  const pull = [...document.querySelectorAll('[data-pull]')].filter(c => c.checked).map(c => c.dataset.pull);
+  if (await act('dayform-save', {text: $('dfText').value, pull}, '저장했어요.')) renderDaylog();
+};
 async function saveDaylog(day){
   const text = dlDraft.get(day); if (text === undefined) return;
   if (await act('daylog-save', {date: day, text}) && dlDraft.get(day) === text) { dlDraft.delete(day); keepDraft(); }
 }
-$('dlText').oninput = () => { dlDraft.set(dlShown, $('dlText').value); keepDraft(); };
+$('dlText').oninput = () => { dlDraft.set(dlShown, $('dlText').value); keepDraft(); showDlForm(); };
 $('dlText').onchange = () => saveDaylog(dlShown);
 // 앱을 바로 닫거나 다른 앱으로 넘어가도 적던 내용을 저장 (고친 것이 있을 때만)
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveDaylog(dlShown); });
@@ -6684,7 +6764,7 @@ function searchItems(){
   }
   return list;
 }
-const SEARCH_TABS = {task: ['Task 검색', ['Task']], meeting: ['회의록 검색', ['회의']], diary: ['업무일지 검색', ['일지']],
+const SEARCH_TABS = {cal: ['일정·할 일 검색', ['일정', '할 일']], task: ['Task 검색', ['Task']], meeting: ['회의록 검색', ['회의']], diary: ['업무일지 검색', ['일지']],
   work: ['업무 검색 (할 일·일정·자료·바로가기)', ['할 일', '일정', '자료', ...Object.values(kinds).map(k => k[1])]]};
 const searchHere = () => SEARCH_TABS[document.querySelector('.tab[aria-current]')?.dataset.tab] || SEARCH_TABS.work;
 function renderHits(){
@@ -6819,22 +6899,22 @@ function showAlarm(){
 }
 // ---------------------------------------------------------------- 아침 브리핑
 async function delayTo(t, day){
-  if (t.repeat && !confirm('반복 항목이에요. 바꾼 날짜가 앞으로의 모든 반복에 적용돼요.\n계속할까요?')) return false;
   try {
     const before = (await api('task-detail', {taskId: t.id})).values;
-    await api('edit-task', {taskId: t.id, before, after: {...before, date: day, endDate: day}});
+    if (t.repeat && before.repeat !== 'monthly' && !confirm('반복 항목이에요. 바꾼 날짜가 앞으로의 모든 반복에 적용돼요.\n계속할까요?')) return false;
+    await api('edit-task', {taskId: t.id, before, after: {...before, date: day, endDate: day}, once: before.repeat === 'monthly'});
     await load(); await loadState(); toast(`${label(day)}로 옮겼어요. Ctrl+Z로 되돌릴 수 있어요.`);
     return true;
   } catch (e) { toast(e.message, 4500); return false; }
 }
 function briefModel(now = new Date()){
-  const today = iso(now), nextDay = iso(plus(now.getDay() === 5 ? 3 : 1));
+  const today = iso(now), nextDay = iso(plus(now.getDay() === 6 ? 2 : 1));   // 일요일만 쉬는 날
   const live = x => !gone(x.id) && !finished.has(x.id) && !pending.has(x.id);
   const events = (data?.events || []).filter(live), tasks = (data?.tasks || []).filter(live);
   const on = (e, day) => e.start && e.start <= day && (e.end || e.start) >= day;
   const byTime = (a, b) => (a.time ? 1 : 0) - (b.time ? 1 : 0) || (a.time || '').localeCompare(b.time || '');
   const model = {
-    today, nextDay, nextName: now.getDay() === 5 ? '다음 주 월요일' : '내일',
+    today, nextDay, nextName: now.getDay() === 6 ? '월요일' : '내일',
     todayEvents: events.filter(e => on(e, today)).sort(byTime),
     due: tasks.filter(t => t.end === today),
     late: tasks.filter(t => t.end && t.end < today).sort((a, b) => a.end.localeCompare(b.end)),
@@ -6920,8 +7000,8 @@ function showBrief(manual){
 function checkBrief(){
   if (!store || !data?.connected || document.querySelector('dialog[open]') || !keep('briefOn', true)) return;
   const now = new Date(), today = iso(now);
-  if (keep('briefShown', '') === today || nowMin() < minutesOf(alarmInfo().time) || isOffDay(now)) return;
-  if (showBrief(false)) remember('briefShown', today);
+  if (keep('briefShown', '') === today || nowMin() < minutesOf(alarmInfo().time) || now.getDay() === 0) return;   // 토·공휴일에는 띄움
+  showBrief(false); remember('briefShown', today);   // 비어 있는 날도 본 것으로 (낮에 할 일을 넣었을 때 갑자기 뜨지 않게)
 }
 // 하루 한 번. 다른 창을 쓰는 중이면 닫은 뒤에
 function checkAlarm(){
@@ -7023,12 +7103,15 @@ $('safetySetup').onclick = () => openSettings('safety');
 function openSettings(tab){
   if (document.querySelector('dialog[open]') && !$('settings').open) return;
   const here = document.querySelector('.tab[aria-current]')?.dataset.tab || 'work';
-  const name = typeof tab === 'string' ? tab : ['work', 'task', 'meeting', 'diary'].includes(here) ? here : 'common';
+  const name = typeof tab === 'string' ? tab : here === 'cal' ? 'work' : ['work', 'task', 'meeting', 'diary'].includes(here) ? here : 'common';
   fillSettings();
   $('setRoot').value = store?.settings.requestRoot || ''; $('setBackup').value = store?.settings.backupDir || '';
   $('dataDir').textContent = store?.dataDir || '';
+  $('verInfo').textContent = `업데이트 번호 ${RELEASE} · 확인코드 ${PAGE_VERSION.slice(0, 8)}` + (store?.newFiles ? '\n폴더의 파일이 이 화면보다 새 판이에요. 프로그램을 껐다 켜야 적용돼요.' : '');
+  $('verInfo').style.whiteSpace = 'pre-line';
   drawPjtRows();
   drawSync();
+  fillDayForm();
   if (!$('settings').open) $('settings').showModal();
   showSetTab(name);
   settingsAction(async () => drawBrowsers(await api('browser', {})));
