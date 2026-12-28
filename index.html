@@ -153,7 +153,8 @@
   button.later{display:block;width:100%;margin-top:8px;padding:8px 10px;text-align:left;border:0;border-top:1px solid var(--line);background:transparent;color:var(--muted);font:inherit;font-size:14px;cursor:pointer}
   button.later:hover{color:var(--ink);background:var(--hover)}
   .doneday{padding:7px 10px 2px;font-size:12px;font-weight:700;color:var(--muted)}
-  .donerow{display:flex;gap:10px;align-items:baseline;padding:3px 10px;font-size:13.5px;border-bottom:1px solid var(--line)}
+  .donerow{display:flex;gap:10px;align-items:baseline;padding:4px 10px;font-size:13.5px;width:100%;text-align:left;background:transparent;color:inherit;border:0;border-bottom:1px solid var(--line);cursor:pointer}
+  .donerow:hover{background:var(--hover)}
   .donerow .name{flex:1;min-width:0;overflow-wrap:anywhere;text-decoration:line-through;color:var(--muted)}
   .donerow small{flex:none;font-size:11.5px;color:var(--muted)}
   .empty{padding:4px 10px;font-size:13px;color:var(--muted)}
@@ -404,8 +405,10 @@
   .tab-only{display:none}
   #saying{font-size:12px;line-height:1.35;color:var(--a);max-width:440px}
   #edOnceRow[hidden]{display:none}
-  .donerow .mini{margin-left:6px;border:1px solid var(--line2);background:transparent;color:inherit;border-radius:999px;padding:1px 10px;font-size:12px;cursor:pointer}
-  .donerow .mini:hover{background:rgba(58,165,246,.14);border-color:rgba(58,165,246,.6)}
+  .hit.done span{color:var(--muted);text-decoration:line-through}
+  .dvlabel{margin-top:12px;font-size:12.5px;font-weight:700;color:var(--muted)}
+  .dvtext{margin-top:4px;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow:auto;user-select:text;line-height:1.55}
+  .dvtext.none{color:var(--muted)}
   #briefDlg{width:min(600px,94vw);padding:0;overflow:hidden;font-family:"Pretendard","Noto Sans KR","Segoe UI Variable Text","Malgun Gothic",system-ui,sans-serif;letter-spacing:-.01em;line-height:1.5}
   #briefDlg .bhead small{font-family:var(--num);font-weight:500;letter-spacing:.14em}
   #briefDlg .bhead b{font-weight:800;letter-spacing:-.03em}
@@ -1635,6 +1638,14 @@
   </form>
 </dialog>
 
+<dialog id="doneView">
+  <h3 id="dvTitle"></h3>
+  <p id="dvWhen"></p>
+  <div class="dvlabel">메모</div><div class="dvtext" id="dvMemo"></div>
+  <div id="dvResultRow"><div class="dvlabel">Task에 적은 결과</div><div class="dvtext" id="dvResult"></div></div>
+  <div class="actions"><button class="btn" type="button" id="dvCopy">메모 복사</button><span class="spacer"></span><button class="btn primary" type="button" data-close>닫기</button></div>
+</dialog>
+
 <dialog id="editing">
   <form id="editingForm">
     <h3 id="edHead"></h3>
@@ -1855,6 +1866,10 @@
     <p>할 일·일정, Task, 회의록, 자료 요청을 파일 하나로 저장해요. 증빙 파일은 들어가지 않아요. 암호가 없는 파일이라 보관 위치에 주의하세요.</p>
     <input type="file" id="restoreFile" accept=".json,application/json" hidden>
     <div class="actions"><button class="btn" type="button" id="restoreJson">백업 불러오기</button><button class="btn primary" type="button" id="saveJson">JSON으로 저장</button></div>
+    <h4>1년 기록 저장 (md)</h4>
+    <p>고른 해의 완료한 할 일과 일정(메모·결과 포함), 업무일지를 달마다 묶어 글 파일 하나로 저장해요. 메모장이나 옵시디언에서 열어 찾아볼 수 있어요. 다시 불러오는 백업은 아니고, 암호가 없으니 회사 PC에만 두세요.</p>
+    <label>연도<select id="recordYear"></select></label>
+    <div class="actions"><button class="btn primary" type="button" id="saveRecord">md로 저장</button></div>
     <h4>대시보드를 열 브라우저</h4>
     <label>"대시보드 시작"을 실행했을 때<select id="setBrowser"></select></label>
     <div id="browserPathRow" hidden><label>설치한 앱 아이콘이나 브라우저(.lnk · .exe)의 전체 경로<input type="text" id="setBrowserPath" autocomplete="off"></label></div>
@@ -1993,8 +2008,8 @@
 const SESSION = 'tablet';
 const IS_TAB = SESSION === 'tablet';
 if (IS_TAB) document.head.append(Object.assign(document.createElement('style'), {textContent: '.tab-only{display:revert!important}'}));   // 메일로 보내기는 태블릿에서만
-const PAGE_VERSION = 'b09245b9ab80';
-const RELEASE = '2026.12.28-8';   // 업데이트 번호: 새 판을 보낼 때마다 올려요 (메일 본문에도 같은 번호를 적어요)
+const PAGE_VERSION = '36936ae0a38b';
+const RELEASE = '2026.12.29-3';   // 업데이트 번호: 새 판을 보낼 때마다 올려요 (메일 본문에도 같은 번호를 적어요)
 // 이전 프로그램이 켜진 채 새 화면 파일만 읽힌 경우
 const staleText = () => store && store.version !== PAGE_VERSION
   ? '이전 버전 프로그램이 아직 켜져 있어서 저장이 제대로 안 돼요. [설정] → [대시보드 프로그램 종료]를 누른 뒤, 새 폴더의 "대시보드 시작" 파일을 다시 실행하세요.'
@@ -2297,7 +2312,24 @@ let doneList = null, doneStale = true, doneBusy = false;
 async function reviveTodo(t){
   if (await act('reopen-todo', {taskId: t.id}, '다시 살렸어요. 목록으로 돌아왔어요.')) { doneStale = true; await load(true); scheduleSync(); }
 }
-const doneMenu = t => [...(t.source ? [] : [['되살리기', () => reviveTodo(t)]]), ['제목 복사', () => copy(t.title)], '-', ['삭제', async () => {
+// 완료한 항목의 메모·결과 보기 (고치려면 되살린 뒤 수정)
+async function openDone(t){
+  if (t.source) return showSource(t);
+  if (document.querySelector('dialog[open]')) return;
+  let d;
+  try { d = await api('task-detail', {taskId: t.id}); } catch (e) { return toast(e.message, 5000); }
+  if (document.querySelector('dialog[open]')) return;
+  const v = d.values, at = d.doneAt || '';
+  $('dvTitle').textContent = v.title;
+  $('dvWhen').textContent = [at && `완료 ${label(at.slice(0, 10))} ${at.slice(11, 16)}`,
+    v.date && `날짜 ${label(v.date)}${v.endDate && v.endDate !== v.date ? ` ~ ${label(v.endDate)}` : ''}${v.start ? ` ${v.start}${v.end ? `~${v.end}` : ''}` : ''}`,
+    v.place && `장소 ${v.place}`].filter(Boolean).join(' · ');
+  $('dvMemo').textContent = v.memo || '적어 둔 메모가 없어요.'; $('dvMemo').classList.toggle('none', !v.memo);
+  $('dvResultRow').hidden = !d.result; $('dvResult').textContent = d.result || '';
+  $('dvCopy').hidden = !v.memo && !d.result; $('dvCopy').onclick = () => copy([v.memo, d.result].filter(Boolean).join('\n'));
+  $('doneView').showModal();
+}
+const doneMenu = t => t.source ? [['제목 복사', () => copy(t.title)]] : [['내용 보기', () => openDone(t)], ['되살리기', () => reviveTodo(t)], ['제목 복사', () => copy(t.title)], '-', ['삭제', async () => {
   if (confirm(`'${t.title}' ${t.kind === 'event' ? '일정' : '할 일'}을 삭제할까요?\n되돌리기로 살릴 수 있어요.`) && await act('delete-task', {taskId: t.id})) { await load(true); scheduleSync(); }
 }, 'danger']];
 async function fetchDone(){
@@ -2325,9 +2357,8 @@ function doneSection(box, key){
       shown = t.doneDay;
       box.append(el('div','doneday', (shown === today ? '오늘 · ' : shown === yesterday ? '어제 · ' : '') + label(shown)));
     }
-    const row = el('div','donerow');
+    const row = button('donerow', undefined, () => openDone(t)); row.title = '누르면 메모를 볼 수 있어요 · 우클릭하면 되살리기';
     row.append(el('span','name', t.title), el('small','', `${t.doneTime} · ${t.list}`));
-    if (!t.source) { const b = el('button', 'mini', '되살리기'); b.type = 'button'; b.title = '완료를 취소하고 목록으로 되돌려요'; b.onclick = () => reviveTodo(t); row.append(b); }
     onMenu(row, () => doneMenu({...t, kind: key === 'events' ? 'event' : 'task'}));
     box.append(row);
   }
@@ -3467,7 +3498,7 @@ function renderCalendar(){
   for (const t of items.tasks) add('tk', t.title, `할 일 마감 · ${t.list}`, 'tasks', t.id, t);
   for (const r of items.requests) add('rq', r.title, `자료 기한 · 미접수 ${openTargets(r).length}곳`, 'requests', r.id);
   for (const t of items.done) {
-    const row = button('cit done', undefined, ev => showMenu(ev, doneMenu(t))), text = el('span', '', t.title);
+    const row = button('cit done', undefined, () => openDone(t)), text = el('span', '', t.title);
     text.append(el('small', '', `완료 · ${t.list}`)); row.append(el('i', 'dn'), text); onMenu(row, () => doneMenu(t)); box.append(row);
   }
   if (box.children.length === 1) box.append(el('div','empty','등록된 항목이 없어요.'));
@@ -3534,8 +3565,8 @@ function bigItems(day){
 }
 // 완료한 항목: 회색·취소선. 끌 수 없고, 누르면 되살리기 메뉴
 function doneChip(t){
-  const b = button('bchip done', `${t.time ? t.time + ' ' : ''}${t.title}`, ev => showMenu(ev, doneMenu(t)));
-  b.title = `${t.title}\n완료했어요 · 누르면 되살리기`; onMenu(b, () => doneMenu(t));
+  const b = button('bchip done', `${t.time ? t.time + ' ' : ''}${t.title}`, () => openDone(t));
+  b.title = `${t.title}\n완료했어요 · 누르면 메모 보기 · 우클릭하면 되살리기`; onMenu(b, () => doneMenu(t));
   return b;
 }
 const spanOf = e => { const s = toMin(e.time); let f = e.endTime ? toMin(e.endTime) : s + 60; if (f <= s) f = s + 60; return [s, Math.min(f, 1440)]; };
@@ -3651,8 +3682,8 @@ function renderBigWeek(body){
       blk.title = `${e.title}\n끌어서 시간·날짜 바꾸기 · 위아래 끝을 끌면 길이 · Alt+끌기 복제`;
       blk.append(el('b', '', e.title), el('small', '', `${clockText(x.s)}~${fmtMin(x.f)}${e.place ? ' · ' + e.place : ''}`));
       if (e.done) {
-        blk.classList.add('done'); blk.title = `${e.title}\n완료했어요 · 누르면 되살리기`;
-        blk.onclick = ev => showMenu(ev, doneMenu(e)); onMenu(blk, () => doneMenu(e)); col.append(blk);
+        blk.classList.add('done'); blk.title = `${e.title}\n완료했어요 · 누르면 메모 보기 · 우클릭하면 되살리기`;
+        blk.onclick = () => openDone(e); onMenu(blk, () => doneMenu(e)); col.append(blk);
         continue;
       }
       if (pending.has(e.id)) blk.classList.add('done');
@@ -6749,6 +6780,20 @@ $('dlToday').onclick = () => { dlDay = iso(new Date()); dlYear = ''; $('dlSearch
 // ---------------------------------------------------------------- 통합 검색
 const HIT_LIMIT = 200;
 let hits = [], selected = 0;
+// 완료한 할 일·일정: 검색 창을 열 때마다 새로 읽고, 검색어를 적었을 때만 맨 아래에 보여 줌
+let doneAll = [];
+async function fetchDoneAll(){
+  try { doneAll = (await api('done-all', {})).items; } catch { return; }
+  if ($('search').open && $('query').value.trim()) renderHits();
+}
+// 메모에서 검색어가 나온 앞뒤만 잘라 보여 줌
+function memoBit(text, words){
+  const flat = text.replace(/\s+/g, ' ').trim(), low = flat.toLowerCase();
+  const at = words.map(w => low.indexOf(w)).find(n => n >= 0) ?? -1;
+  if (at < 0) return '';
+  const from = Math.max(0, at - 12);
+  return `${from ? '…' : ''}${flat.slice(from, from + 40)}${flat.length > from + 40 ? '…' : ''}`;
+}
 function reveal(col, selector){
   if ($('paneWork').hidden) showTab('work');
   if (cols[col] === 'off') setCol(col, 'normal');
@@ -6767,7 +6812,7 @@ function showEvent(e){
   reveal('events', selector);
   if (!document.querySelector(selector)) openEdit(e, 'event');
 }
-function searchItems(){
+function searchItems(words){
   const list = [], q = id => `[data-id="${CSS.escape(id)}"]`;
   for (const kind in kinds) for (const i of store?.[kind] || [])
     list.push({type: kinds[kind][1], name: i.name, sub: i.path ?? i.url, run: () => runShortcut(kind, i)});
@@ -6804,6 +6849,10 @@ function searchItems(){
       const when = !e.start ? '날짜 없음' : e.start !== e.end ? `${dated(e.start)}~${dated(e.end)}` : `${dated(e.start)} ${e.time}`;
       list.push({type:'일정', name: e.title, sub: `${when} · ${e.place ? `📍 ${e.place} · ` : ''}${e.list}`, extra: e.place || '', run: () => showEvent(e)});
     }
+    if (words.length) for (const t of doneAll) if (!gone(t.id)) {
+      const notes = [t.memo, t.result].filter(Boolean).join('\n'), bit = memoBit(notes, words);
+      list.push({type: t.kind === 'event' ? '일정' : '할 일', done: true, name: t.title, sub: `완료 ${dated(t.doneDay)}${bit ? ` · ${bit}` : ''}`, extra: `${notes} ${t.place}`, run: () => openDone(t)});
+    }
   }
   return list;
 }
@@ -6813,13 +6862,13 @@ const searchHere = () => SEARCH_TABS[document.querySelector('.tab[aria-current]'
 function renderHits(){
   const words = $('query').value.toLowerCase().split(/\s+/).filter(Boolean);
   const [hint, types] = searchHere(); $('query').placeholder = hint; $('query').setAttribute('aria-label', hint);
-  const found = searchItems().filter(h => types.includes(h.type)).filter(h => words.every(w => `${h.type} ${h.name} ${h.sub} ${h.extra || ''}`.toLowerCase().includes(w)));
+  const found = searchItems(words).filter(h => types.includes(h.type)).filter(h => words.every(w => `${h.type} ${h.name} ${h.sub} ${h.extra || ''}`.toLowerCase().includes(w)));
   hits = found.slice(0, HIT_LIMIT);
   selected = Math.min(selected, Math.max(0, hits.length - 1));
   const box = $('results'); box.replaceChildren();
   if (!hits.length) box.append(el('div','empty','찾는 항목이 없어요.'));
   hits.forEach((h, n) => {
-    const b = button('hit' + (n === selected ? ' sel' : ''), undefined, () => choose(n));
+    const b = button('hit' + (n === selected ? ' sel' : '') + (h.done ? ' done' : ''), undefined, () => choose(n));
     b.append(el('b','',h.type), el('span','',h.name), el('small','',h.sub)); box.append(b);
     if (n === selected) b.scrollIntoView({block:'nearest'});
   });
@@ -6829,7 +6878,7 @@ function choose(n){ const hit = hits[n]; if (!hit) return; $('search').close(); 
 function openSearch(){
   if ($('search').open) return $('search').close();
   if (document.querySelector('dialog[open]')) return;
-  $('query').value = ''; selected = 0; $('search').showModal(); renderHits(); $('query').focus();
+  $('query').value = ''; selected = 0; $('search').showModal(); renderHits(); $('query').focus(); fetchDoneAll();
 }
 $('openSearch').onclick = openSearch;
 $('query').oninput = () => { selected = 0; renderHits(); };
@@ -6851,6 +6900,7 @@ for (const id of Object.values(HOUR_FIELDS)) $(id).onchange = () => {
   remember('hours', next); applyHours(next); renderLunch(); redrawItems(); toast('바꿨어요.');
 };
 function fillSettings(){
+  fillRecordYears();
   $('setSoon').value = String(soonDays());
   const hours = applyHours(keep('hours', null));
   for (const [k, id] of Object.entries(HOUR_FIELDS)) $(id).value = hours[k];
@@ -7196,6 +7246,16 @@ $('saveJson').onclick = () => settingsAction(async () => {
   const file = await api('backup-json', {});
   remember('jsonBackupAt', iso(new Date()));
   saveBlob(file.name, new Blob([file.text], {type:'application/json'})); toast('백업 파일을 내려받았어요. 다운로드 폴더를 확인하세요.', 5000);
+});
+async function fillRecordYears(){
+  let years = [];
+  try { years = (await api('year-record', {})).years; } catch { /* 목록만 비워 둠 */ }
+  $('recordYear').replaceChildren(...(years.length ? years : ['']).map(y => { const o = el('option', '', y ? `${y}년` : '기록이 없어요'); o.value = y; return o; }));
+  $('saveRecord').disabled = !years.length;
+}
+$('saveRecord').onclick = () => settingsAction(async () => {
+  const file = await api('year-record', {year: $('recordYear').value});
+  saveBlob(file.name, new Blob([file.text], {type:'text/markdown;charset=utf-8'})); toast(`${file.name} 파일을 내려받았어요. 다운로드 폴더를 확인하세요.`, 5000);
 });
 $('restoreJson').onclick = () => $('restoreFile').click();
 $('restoreFile').onchange = () => settingsAction(async () => {

@@ -1176,6 +1176,14 @@ def done_list(body):
     return result
 
 
+def done_all(body):
+    """검색용: 완료한 할 일·일정 전부 (기간 제한 없음, 숨긴 일정 제외). 최근에 완료한 것부터."""
+    hidden = {str(x) for x in load_config().get("hidden_events") or []}
+    found = sorted((i for i in todos() if i["done"] and str(i["id"]) not in hidden), key=lambda i: i["done"], reverse=True)
+    return {"items": [{"id": i["id"], "kind": i["kind"], "title": i["title"], "doneDay": i["done"][:10], "place": i["place"],
+                       "memo": i["memo"], "result": i.get("result", "")} for i in found]}
+
+
 def reopen_todo(body):
     """완료한 할 일·일정을 다시 살림 (반복 항목은 완료할 때 남겨 둔 이번 회차가 한 번짜리로 살아남)."""
     def edit(db, put):
@@ -1525,7 +1533,8 @@ def check_edit(before, after):
 def task_detail(body):
     with LOCK, database() as db:
         item = live_todo(db, body.get("taskId"))
-    return {"values": edit_view(item), "repeat": bool(item["repeat"]), "equip": False}
+    return {"values": edit_view(item), "repeat": bool(item["repeat"]), "equip": False,
+            "doneAt": item["done"], "result": item.get("result", "")}
 
 
 def edit_task(body):
@@ -5604,6 +5613,58 @@ def backup_json(body):
     return {"name": f"업무관리-백업-{datetime.now():%Y%m%d-%H%M}.json", "text": text}
 
 
+def year_record(body):
+    """한 해의 기록을 읽기용 md 글로: 달마다 완료한 할 일(완료한 날 기준) · 일정(날짜 기준, 오늘까지) · 업무일지.
+    year 가 없으면 기록이 있는 연도만. 숨긴 일정은 뺌."""
+    hidden, today = {str(x) for x in load_config().get("hidden_events") or []}, date.today().isoformat()
+    with LOCK, database() as db:
+        items, logs = all_items(db, "todo"), all_items(db, "daylog")
+        names = {t["id"]: t["title"] for t in all_items(db, "bigtask") if not t.get("deleted")}
+    tasks = sorted((i for i in items if i["kind"] == "task" and i["done"]), key=lambda i: i["done"])
+    # 반복 일정은 완료해서 남은 회차만 (앞으로의 회차는 기록이 아님)
+    events = sorted((i for i in items if i["kind"] == "event" and str(i["id"]) not in hidden and i["date"]
+                     and (i["done"] or (not i["repeat"] and i["date"] <= today))), key=lambda i: (i["date"], i["start"]))
+    logs = sorted((x for x in logs if x["text"].strip()), key=lambda x: x["date"])
+    dated = [(i["done"][:10], "task", i) for i in tasks] + [(i["date"], "event", i) for i in events] + [(x["date"], "log", x) for x in logs]
+    years = sorted({day[:4] for day, _, _ in dated}, reverse=True)
+    year = str(body.get("year") or "")
+    if not year:
+        return {"years": years}
+    if year not in years:
+        raise AppError("그해의 기록이 없어요.")
+
+    def named(day):
+        return f"{day} ({'월화수목금토일'[date.fromisoformat(day).weekday()]})"
+
+    def notes(item):
+        text = "\n".join(t for t in (item["memo"].strip(), item.get("result", "").strip()) if t)
+        return [f"  > {line}".rstrip() for line in text.splitlines()]
+
+    out = [f"# {year}년 업무 기록", "", f"저장한 날: {named(today)}"]
+    for month in range(1, 13):
+        part = [(day, kind, item) for day, kind, item in dated if day.startswith(f"{year}-{month:02d}")]
+        if not part:
+            continue
+        out += ["", f"## {year}년 {month}월"]
+        for kind, head in (("task", "완료한 할 일"), ("event", "일정"), ("log", "업무일지")):
+            rows = [(day, item) for day, k, item in part if k == kind]
+            if rows:
+                out += ["", f"### {month}월 {head}", ""]
+            for day, item in rows:
+                if kind == "log":
+                    out += [f"#### {named(day)}", "", item["text"].strip(), ""]
+                    continue
+                if kind == "task":
+                    more = f" · Task: {names[item['bt']]}" if item.get("bt") in names else ""
+                else:
+                    span = f" ~ {named(item['endDate'])}" if item["endDate"] > day else ""
+                    clock = f" {item['start']}{'~' + item['end'] if item['end'] else ''}" if item["start"] else ""
+                    more = f" · {item['place']}" if item["place"] else ""
+                    day = named(day) + span + clock
+                out += [f"- {named(day) if kind == 'task' else day} {item['title']}{more}", *notes(item)]
+    return {"name": f"업무기록-{year}.md", "text": "\n".join(out).rstrip() + "\n"}
+
+
 def backup_counts(rows):
     return {name: sum(1 for kind, _, data in rows if kind == wanted and not (isinstance(data, dict) and data.get("deleted")))
             for wanted, name in BACKUP_NAMES}
@@ -5783,7 +5844,7 @@ def merge_json(body):
 
 POST_ROUTES = {
  "complete": complete, "task": add_task, "delete-task": delete_task, "reopen-todo": reopen_todo, "task-detail": task_detail, "edit-task": edit_task, "duplicate-task": duplicate_task,
-    "settings": save_settings, "browser": browser_setup, "open": open_item, "completed": done_list,
+    "settings": save_settings, "browser": browser_setup, "open": open_item, "completed": done_list, "done-all": done_all,
     "shortcut": save_shortcut, "delete": delete_item, "reorder": reorder, "group": save_group,
     "request": save_request, "request-action": request_action, "target": update_target,
     "bt-save": bt_save, "pjt-meta": pjt_meta, "tmpl-meta": tmpl_meta, "alarm-meta": alarm_meta, "bt-action": bt_action,
@@ -5798,7 +5859,7 @@ POST_ROUTES = {
     "issue": save_issue, "issue-action": issue_action, "issue-meta": issue_meta, "issue-report": issue_report,
     "safety": save_safety, "safety-action": safety_action, "safety-report": safety_report, "loss-rates": save_loss_rates, "loss-report": loss_report,
     "evidence-remove": remove_evidence, "evidence-open": open_evidence, "evidence-pack": pack_evidence,
-    "backup-json": backup_json, "restore-json": restore_json, "merge-json": merge_json, "daylog-save": save_daylog, "dayform-save": save_day_form, "daylog-work": day_work,
+    "backup-json": backup_json, "year-record": year_record, "restore-json": restore_json, "merge-json": merge_json, "daylog-save": save_daylog, "dayform-save": save_day_form, "daylog-work": day_work,
     "sync": sync_now, "sync-connect": sync_connect, "sync-disconnect": sync_disconnect, "sync-request": sync_request_setting, "hide-event": hide_event,
     "quit": lambda body: {},
 }
