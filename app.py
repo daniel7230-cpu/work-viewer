@@ -5760,6 +5760,9 @@ def page_source():
     return page
 
 
+FONT_FILES = ("Pretendard-Regular.woff2", "Pretendard-Bold.woff2")
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):  # 창 없이 실행(pythonw)할 때를 위해 출력하지 않음
         pass
@@ -5790,6 +5793,11 @@ class Handler(BaseHTTPRequestHandler):
                 log_error()
                 page = problem_page(BASE / "index.html", error)
             return self.send(200, page.encode("utf-8"), "text/html; charset=utf-8")
+        if route.lstrip("/") in FONT_FILES:   # 프로그램 폴더에 같이 들어 있는 글꼴 (밖으로 접속하지 않음)
+            try:
+                return self.send(200, (BASE / route.lstrip("/")).read_bytes(), "font/woff2")
+            except OSError:
+                return self.send(404, {"error": "not found"})
         if route == "/ping":
             return self.send(200, {"app": "work-dashboard-ops", "version": VERSION, "pid": os.getpid(),
                                    "folder": str(BASE)})
