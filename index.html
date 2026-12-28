@@ -520,6 +520,10 @@
   .legend span{display:flex;align-items:center;gap:4px}
   .cit{display:flex;gap:8px;width:100%;text-align:left;border:0;background:transparent;border-radius:6px;padding:4px 8px;font-size:14px;line-height:1.4}
   .cit:hover{background:var(--hover)}
+  .cit.done{color:var(--muted)}.cit.done span{text-decoration:line-through}.cit.done small{display:inline-block;width:100%}
+  .dots i.dn,.legend i.dn,.cit i.dn{background:color-mix(in srgb,var(--muted) 55%,transparent)}
+  #bigCal .bchip.done,#bigCal .bblk.done{background:color-mix(in srgb,var(--muted) 13%,var(--solid));border-color:color-mix(in srgb,var(--muted) 40%,transparent);color:var(--muted);text-decoration:line-through;box-shadow:none;opacity:1;cursor:pointer}
+  #bigCal .bblk.done small{color:var(--muted)}
   .cit i{flex:none;width:7px;height:7px;margin-top:6px}
   .cit span{min-width:0;overflow-wrap:anywhere}
   .cit small{display:block;font-size:12.5px;color:var(--muted)}
@@ -1989,8 +1993,8 @@
 const SESSION = 'tablet';
 const IS_TAB = SESSION === 'tablet';
 if (IS_TAB) document.head.append(Object.assign(document.createElement('style'), {textContent: '.tab-only{display:revert!important}'}));   // 메일로 보내기는 태블릿에서만
-const PAGE_VERSION = '93adbcff9ce9';
-const RELEASE = '2026.12.28-7';   // 업데이트 번호: 새 판을 보낼 때마다 올려요 (메일 본문에도 같은 번호를 적어요)
+const PAGE_VERSION = 'b09245b9ab80';
+const RELEASE = '2026.12.28-8';   // 업데이트 번호: 새 판을 보낼 때마다 올려요 (메일 본문에도 같은 번호를 적어요)
 // 이전 프로그램이 켜진 채 새 화면 파일만 읽힌 경우
 const staleText = () => store && store.version !== PAGE_VERSION
   ? '이전 버전 프로그램이 아직 켜져 있어서 저장이 제대로 안 돼요. [설정] → [대시보드 프로그램 종료]를 누른 뒤, 새 폴더의 "대시보드 시작" 파일을 다시 실행하세요.'
@@ -2185,7 +2189,7 @@ function toggleTask(t, checked){
   } else if (pending.has(t.id)) {
     clearTimeout(pending.get(t.id).timer); pending.delete(t.id); toast('완료를 취소했어요.');
   }
-  renderTasks(); renderEvents();
+  renderTasks(); renderEvents(); refreshBig();
 }
 async function complete(t){
   pending.delete(t.id); finished.add(t.id); renderTasks(); renderEvents();
@@ -2290,6 +2294,12 @@ function disconnectedMessage(){
 // ---- 완료한 것: 칸을 펼쳤을 때만 불러옴
 const DONE_DAYS = 10;
 let doneList = null, doneStale = true, doneBusy = false;
+async function reviveTodo(t){
+  if (await act('reopen-todo', {taskId: t.id}, '다시 살렸어요. 목록으로 돌아왔어요.')) { doneStale = true; await load(true); scheduleSync(); }
+}
+const doneMenu = t => [...(t.source ? [] : [['되살리기', () => reviveTodo(t)]]), ['제목 복사', () => copy(t.title)], '-', ['삭제', async () => {
+  if (confirm(`'${t.title}' ${t.kind === 'event' ? '일정' : '할 일'}을 삭제할까요?\n되돌리기로 살릴 수 있어요.`) && await act('delete-task', {taskId: t.id})) { await load(true); scheduleSync(); }
+}, 'danger']];
 async function fetchDone(){
   if (doneBusy) return;
   doneBusy = true; doneStale = false;
@@ -2316,12 +2326,9 @@ function doneSection(box, key){
       box.append(el('div','doneday', (shown === today ? '오늘 · ' : shown === yesterday ? '어제 · ' : '') + label(shown)));
     }
     const row = el('div','donerow');
-    const revive = async () => { if (await act('reopen-todo', {taskId: t.id}, '다시 살렸어요. 목록으로 돌아왔어요.')) { doneStale = true; await load(true); scheduleSync(); } };
     row.append(el('span','name', t.title), el('small','', `${t.doneTime} · ${t.list}`));
-    if (!t.source) { const b = el('button', 'mini', '되살리기'); b.type = 'button'; b.title = '완료를 취소하고 목록으로 되돌려요'; b.onclick = revive; row.append(b); }
-    onMenu(row, () => [...(t.source ? [] : [['되살리기', revive]]), ['제목 복사', () => copy(t.title)], '-', ['삭제', async () => {
-      if (confirm(`'${t.title}' 할 일을 삭제할까요?\n되돌리기로 살릴 수 있어요.`) && await act('delete-task', {taskId: t.id})) { await load(true); scheduleSync(); }
-    }, 'danger']]);
+    if (!t.source) { const b = el('button', 'mini', '되살리기'); b.type = 'button'; b.title = '완료를 취소하고 목록으로 되돌려요'; b.onclick = () => reviveTodo(t); row.append(b); }
+    onMenu(row, () => doneMenu({...t, kind: key === 'events' ? 'event' : 'task'}));
     box.append(row);
   }
   if (doneList.more.includes(key)) box.append(emptyRow('200건까지만 보여요.'));
@@ -3399,7 +3406,15 @@ function dayItems(day){
     events: on.events.filter(e => e.start && e.start <= day && e.end >= day && !gone(e.id)).sort((a,b) => a.time.localeCompare(b.time)),
     tasks: on.tasks.filter(t => t.end === day && !gone(t.id)),
     requests: (store?.requests || []).filter(r => r.due === day),
+    done: doneItems(day),
   };
+}
+// 그날의 완료한 일정·할 일 (달력에 흐리게 남김)
+function doneItems(day){
+  if (!data?.connected) return [];
+  return [...(data.doneEvents || []).filter(e => e.start <= day && e.end >= day).map(e => ({...e, kind: 'event'})),
+    ...(data.doneTasks || []).filter(t => t.end === day).map(t => ({...t, kind: 'task'}))]
+    .filter(t => !gone(t.id)).sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
 }
 function renderCalendar(){
   const now = new Date(), today = iso(now);
@@ -3423,8 +3438,9 @@ function renderCalendar(){
     if (items.events.length) dots.append(el('i','ev-dot'));
     if (items.tasks.length) dots.append(el('i','tk'));
     if (items.requests.length) dots.append(el('i','rq'));
+    if (items.done.length && !dots.children.length) dots.append(el('i','dn'));
     cell.append(el('div','',d.getDate()), dots);
-    cell.setAttribute('aria-label', `${label(day)} 일정 ${items.events.length}, 할 일 ${items.tasks.length}, 자료 ${items.requests.length}`);
+    cell.setAttribute('aria-label', `${label(day)} 일정 ${items.events.length}, 할 일 ${items.tasks.length}, 자료 ${items.requests.length}${items.done.length ? `, 완료 ${items.done.length}` : ''}`);
     onMenu(cell, () => [
       ['이 날짜에 할 일 추가', () => openAdd({kind:'task', date: day})],
       ['이 날짜에 일정 추가', () => openAdd({kind:'event', date: day})],
@@ -3434,7 +3450,7 @@ function renderCalendar(){
     grid.append(cell);
   }
   const legend = el('div','legend');
-  for (const [cls, name] of [['','일정'], ['tk','할 일'], ['rq','자료 기한']]) { const s = el('span'); s.append(el('i',cls), name); legend.append(s); }
+  for (const [cls, name] of [['','일정'], ['tk','할 일'], ['rq','자료 기한'], ['dn','완료']]) { const s = el('span'); s.append(el('i',cls), name); legend.append(s); }
   $('cal').replaceChildren(nav, grid, legend);
 
   const box = $('calDay'), items = dayItems(calPick), q = id => `[data-id="${CSS.escape(id)}"]`;
@@ -3450,6 +3466,10 @@ function renderCalendar(){
   for (const e of items.events) add('', e.title, `${e.start === calPick && e.time ? e.time : '종일·진행'} · ${e.place ? `📍 ${e.place} · ` : ''}${e.list}`, 'events', e.id, e);
   for (const t of items.tasks) add('tk', t.title, `할 일 마감 · ${t.list}`, 'tasks', t.id, t);
   for (const r of items.requests) add('rq', r.title, `자료 기한 · 미접수 ${openTargets(r).length}곳`, 'requests', r.id);
+  for (const t of items.done) {
+    const row = button('cit done', undefined, ev => showMenu(ev, doneMenu(t))), text = el('span', '', t.title);
+    text.append(el('small', '', `완료 · ${t.list}`)); row.append(el('i', 'dn'), text); onMenu(row, () => doneMenu(t)); box.append(row);
+  }
   if (box.children.length === 1) box.append(el('div','empty','등록된 항목이 없어요.'));
   refreshBig();
 }
@@ -3510,7 +3530,13 @@ function bigItems(day){
   const on = data?.connected ? data : {events: [], tasks: []};
   const events = on.events.filter(e => e.start && e.start <= day && e.end >= day && !gone(e.id));
   const timed = events.filter(e => e.time && e.start === e.end && !e.source).sort((a, b) => a.time.localeCompare(b.time));
-  return {timed, allday: events.filter(e => !timed.includes(e)), tasks: on.tasks.filter(t => t.end === day && !gone(t.id))};
+  return {timed, allday: events.filter(e => !timed.includes(e)), tasks: on.tasks.filter(t => t.end === day && !gone(t.id)), done: doneItems(day)};
+}
+// 완료한 항목: 회색·취소선. 끌 수 없고, 누르면 되살리기 메뉴
+function doneChip(t){
+  const b = button('bchip done', `${t.time ? t.time + ' ' : ''}${t.title}`, ev => showMenu(ev, doneMenu(t)));
+  b.title = `${t.title}\n완료했어요 · 누르면 되살리기`; onMenu(b, () => doneMenu(t));
+  return b;
 }
 const spanOf = e => { const s = toMin(e.time); let f = e.endTime ? toMin(e.endTime) : s + 60; if (f <= s) f = s + 60; return [s, Math.min(f, 1440)]; };
 // 겹치는 일정은 나란히
@@ -3596,7 +3622,8 @@ function renderBigWeek(body){
   const start = weekStart(bigDay), one = bigMode === 'day', days = one ? [bigDay] : Array.from({length: 7}, (_, i) => moveDays(start, i)), today = iso(new Date());
   body.style.setProperty('--n', days.length);
   const per = days.map(bigItems);
-  const rows = per.map(p => p.timed.map(e => { const [s, f] = spanOf(e); return {e, s, f}; }));
+  const timedDone = e => e.kind === 'event' && e.time && e.start === e.end;
+  const rows = per.map(p => [...p.timed, ...p.done.filter(timedDone)].map(e => { const [s, f] = spanOf(e); return {e, s, f}; }));
   const all = rows.flat();
   const from = Math.min(DEF_FROM, ...all.map(x => Math.floor(x.s / 60))), to = Math.max(DEF_TO, ...all.map(x => Math.ceil(x.f / 60)));
   const H = (to - from) * HOUR_PX;
@@ -3607,6 +3634,7 @@ function renderBigWeek(body){
   days.forEach((d, i) => {
     for (const e of per[i].allday) cells[i].append(bigChip(e, 'event', d, cells));
     for (const t of per[i].tasks) cells[i].append(bigChip(t, 'task', d, cells));
+    for (const t of per[i].done) if (!timedDone(t)) cells[i].append(doneChip(t));
     onMenu(cells[i], () => [['이 날짜에 일정 추가', () => addFromBig({kind: 'event', date: d})], ['이 날짜에 할 일 추가', () => addFromBig({kind: 'task', date: d})]]);
   });
   allRow.append(...cells);
@@ -3622,6 +3650,12 @@ function renderBigWeek(body){
       blk.style.left = `calc(${x.col / x.n * 100}% + 1px)`; blk.style.width = `calc(${100 / x.n}% - 3px)`;
       blk.title = `${e.title}\n끌어서 시간·날짜 바꾸기 · 위아래 끝을 끌면 길이 · Alt+끌기 복제`;
       blk.append(el('b', '', e.title), el('small', '', `${clockText(x.s)}~${fmtMin(x.f)}${e.place ? ' · ' + e.place : ''}`));
+      if (e.done) {
+        blk.classList.add('done'); blk.title = `${e.title}\n완료했어요 · 누르면 되살리기`;
+        blk.onclick = ev => showMenu(ev, doneMenu(e)); onMenu(blk, () => doneMenu(e)); col.append(blk);
+        continue;
+      }
+      if (pending.has(e.id)) blk.classList.add('done');
       for (const side of ['t', 'b']) { const r = el('div', 'rz ' + side); r.dataset.rz = side === 't' ? 'top' : 'bottom'; blk.append(r); }
       blk.onpointerdown = ev => startBlockDrag(ev, e, blk, cols, from, to, x.s, x.f, days[i]);
       onMenu(blk, () => bigMenu(e, 'event'));
@@ -3657,12 +3691,13 @@ function renderBigMonth(body){
   week.forEach(w => grid.append(el('div', 'dw', w)));
   for (let i = 0; i < cells; i++) {
     const d = new Date(y, m, 1 - lead + i), day = iso(d), it = bigItems(day);
-    const list = [...it.timed.map(e => [e, 'event']), ...it.allday.map(e => [e, 'event']), ...it.tasks.map(t => [t, 'task'])];
+    const list = [...it.timed.map(e => [e, 'event']), ...it.allday.map(e => [e, 'event']), ...it.tasks.map(t => [t, 'task']), ...it.done.map(t => [t, 'done'])];
     const cell = el('div', 'bmc' + (d.getMonth() !== m ? ' other' : '') + (day === today ? ' today' : ''));
     cell.dataset.day = day; boxes.push(cell);
     cell.append(button('n', `${d.getDate()}`, () => { bigMode = 'week'; remember('bigMode', bigMode); bigDay = day; renderBig(); }));
     for (const [item, kind] of list.slice(0, 4)) {
-      const b = el('button', `bchip ${kind === 'task' ? 'task' : ''}${item.source ? ' src' : ''}`, `${item.time ? item.time + ' ' : ''}${item.title}`);
+      if (kind === 'done') { cell.append(doneChip(item)); continue; }
+      const b = el('button', `bchip ${kind === 'task' ? 'task' : ''}${item.source ? ' src' : ''}${pending.has(item.id) ? ' done' : ''}`, `${item.time ? item.time + ' ' : ''}${item.title}`);
       b.type = 'button'; b.title = item.title + (item.source ? '' : '\n끌어서 날짜 바꾸기 (시간은 그대로) · Alt+끌기 복제');
       // 끌면 날짜만 옮기고, 그냥 누르면 수정 창 (키보드 Enter 는 click 으로 옴)
       b.onclick = ev => { if (item.source || !ev.detail) clickItem(item, kind); };

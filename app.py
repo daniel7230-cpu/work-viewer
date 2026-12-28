@@ -932,6 +932,7 @@ TODO_LISTS = {"task": ("local-task", "할 일"), "event": ("local-event", "일�
 REPEATS = ("", "daily", "weekly", "monthly")
 DONE_DAYS = 10      # 오늘을 포함한 날수
 DONE_LIMIT = 200
+DONE_CAL_DAYS = 366  # 달력에 완료한 항목을 흐리게 남겨 두는 기간
 
 
 def clean_repeat(value):
@@ -1067,7 +1068,10 @@ def complete_source(task_id, due):
 
 
 def dashboard_data():
-    items = [i for i in todos() if not i["done"]]
+    everything = todos()
+    items = [i for i in everything if not i["done"]]
+    since = (date.today() - timedelta(days=DONE_CAL_DAYS)).isoformat()
+    finished = [i for i in everything if i["done"] and i["date"] and (i["endDate"] or i["date"]) >= since]
     with LOCK, database() as db:
         actions, equips = list(action_rows(db)), list(equip_rows(db))
     hidden = {str(x) for x in load_config().get("hidden_events") or []}
@@ -1080,6 +1084,8 @@ def dashboard_data():
         "fuList": "", "equipList": SOURCE_LISTS["equip"][0], "issueList": "", "issueNoteList": "", "meetingList": "", "actionList": "",
         "tasks": [todo_row(i) for i in items if i["kind"] == "task"] + actions,
         "events": [todo_row(i) for i in items if i["kind"] == "event" and str(i["id"]) not in hidden] + equips,
+        "doneTasks": [{**todo_row(i), "done": True} for i in finished if i["kind"] == "task"],
+        "doneEvents": [{**todo_row(i), "done": True} for i in finished if i["kind"] == "event" and str(i["id"]) not in hidden],
         "fetchedAt": now.strftime("%H:%M"),
     }
 
