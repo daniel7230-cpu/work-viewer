@@ -378,6 +378,8 @@
   dialog p{margin:6px 0;color:var(--ink2);font-size:13px}
   dialog label{display:block;font-size:13px;color:var(--ink2);margin-top:8px}
   dialog label.check{display:flex;gap:8px;align-items:center}
+  dialog label.check[hidden]{display:none}
+  dialog label.check:not(.fuitem){width:fit-content}   /* 줄의 빈 곳을 눌러도 켜지지 않게 */
   input[type=text],input[type=password],input[type=date],input[type=number],textarea{width:100%;font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line2);border-radius:6px;padding:7px 10px;margin-top:3px;color-scheme:dark}
   textarea{resize:vertical}
   input[type=checkbox]{accent-color:var(--a);width:16px;height:16px}
@@ -558,11 +560,7 @@
   #adPlaceRow[hidden],#edPlaceRow[hidden]{display:none}
   .tfield{margin-top:8px;min-width:0}
   .tfield>span{font-size:14.5px;color:var(--ink2)}
-  .clockpick{display:flex;gap:6px}
-  .clockpick select{flex:1;min-width:0;padding-inline:6px}
-  .clockpick select+select{flex:none;width:106px}
-  .clockpick input{width:52px;flex:none;margin-top:3px;text-align:center;font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line2);border-radius:6px;padding:7px 6px}
-  .clockpick input[hidden]{display:none}
+  .clockpick input{width:100%;box-sizing:border-box;margin-top:3px;font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line2);border-radius:6px;padding:7px 10px}
   @media (max-width:640px){.times{grid-template-columns:1fr}}
   input[type=time],select{width:100%;font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line2);border-radius:6px;padding:7px 10px;margin-top:3px;color-scheme:dark}
   input[type=radio]{accent-color:var(--a);width:16px;height:16px}
@@ -2009,7 +2007,7 @@ const SESSION = 'tablet';
 const IS_TAB = SESSION === 'tablet';
 if (IS_TAB) document.head.append(Object.assign(document.createElement('style'), {textContent: '.tab-only{display:revert!important}'}));   // 메일로 보내기는 태블릿에서만
 const PAGE_VERSION = '8a78d44a81ad';
-const RELEASE = '2026.12.29-5';   // 업데이트 번호: 새 판을 보낼 때마다 올려요 (메일 본문에도 같은 번호를 적어요)
+const RELEASE = '2026.12.29-6';   // 업데이트 번호: 새 판을 보낼 때마다 올려요 (메일 본문에도 같은 번호를 적어요)
 // 이전 프로그램이 켜진 채 새 화면 파일만 읽힌 경우
 const staleText = () => store && store.version !== PAGE_VERSION
   ? '이전 버전 프로그램이 아직 켜져 있어서 저장이 제대로 안 돼요. [설정] → [대시보드 프로그램 종료]를 누른 뒤, 새 폴더의 "대시보드 시작" 파일을 다시 실행하세요.'
@@ -2525,25 +2523,25 @@ async function sendAdd(key){
     toast(e.message, 6000); item.restore(e.message);   // 입력한 내용은 잃지 않도록 되돌려 줌
   }
 }
-// ---- 시각 고르기: 시 + 분(00·30·직접 입력). 값은 "HH:MM", 시를 비우면 ''
+// ---- 시각 적기: 930 · 9:30 · 9시 30분 · 9시 반 · 오후 2시 → "HH:MM". 못 읽으면 ''
+function readClock(text){
+  const s = String(text || '').replace(/\s/g, '');
+  const m = s.match(/^(오전|오후)?(\d{1,2})(?:[:.시](?:(\d{1,2})분?|(반))?)?$/) || s.match(/^(오전|오후)?(\d{1,2})(\d{2})$/);
+  if (!m) return '';
+  let h = +m[2]; const min = m[4] ? 30 : +(m[3] || 0);
+  if (m[1] && (h < 1 || h > 12)) return '';
+  if (m[1]) h = h % 12 + (m[1] === '오후' ? 12 : 0);
+  return h < 24 && min < 60 ? `${pad(h)}:${pad(min)}` : '';
+}
 function clockPick(box){
-  const word = box.dataset.label, hour = el('select'), minute = el('select'), typed = el('input');
-  hour.append(new Option('--시', ''), ...Array.from({length: 24}, (_, h) => new Option(`${pad(h)}시`, pad(h))));
-  minute.append(new Option('00분', '00'), new Option('30분', '30'), new Option('직접 입력', 'x'));
-  Object.assign(typed, {type: 'text', inputMode: 'numeric', maxLength: 2, placeholder: '분'});
-  hour.setAttribute('aria-label', `${word} 시`); minute.setAttribute('aria-label', `${word} 분`); typed.setAttribute('aria-label', `${word} 분 직접 입력`);
-  // 직접 입력이 0~59가 아니면 ''
-  const minutes = () => minute.value !== 'x' ? minute.value : /^[0-5]?[0-9]$/.test(typed.value.trim()) ? typed.value.trim().padStart(2, '0') : '';
-  const show = () => { typed.hidden = minute.value !== 'x'; };
-  minute.onchange = () => { show(); if (!typed.hidden) { typed.value = ''; typed.focus(); } };
-  Object.defineProperty(box, 'value', {
-    get: () => hour.value && minutes() ? `${hour.value}:${minutes()}` : '',
-    set: value => {
-      const [h, m] = String(value || '').split(':'), plain = !m || m === '00' || m === '30';
-      hour.value = h || ''; minute.value = plain ? m || '00' : 'x'; typed.value = plain ? '' : m; show();
-    }});
-  Object.defineProperty(box, 'bad', {get: () => !!hour.value && !minutes()});
-  box.replaceChildren(hour, minute, typed); box.value = '';
+  const typed = el('input');
+  Object.assign(typed, {type: 'text', inputMode: 'numeric', maxLength: 12, placeholder: '예: 930'});
+  typed.setAttribute('aria-label', `${box.dataset.label} 시간`);
+  typed.onfocus = () => typed.select();
+  typed.onchange = () => { typed.value = readClock(typed.value) || typed.value.trim(); };
+  Object.defineProperty(box, 'value', {get: () => readClock(typed.value), set: value => { typed.value = value || ''; }});
+  Object.defineProperty(box, 'bad', {get: () => !!typed.value.trim() && !readClock(typed.value)});
+  box.replaceChildren(typed);
 }
 for (const box of document.querySelectorAll('.clockpick')) clockPick(box);
 const clockMin = value => value ? toMin(value) : null;   // toMin·clockText 는 하루 막대와 같이 씀
@@ -2554,14 +2552,14 @@ function followClock(startId, endId, active){
   let length = 60;
   const moved = () => { const from = clockMin(start.value); if (from !== null && active()) end.value = clockText(Math.min(1439, from + length)); };
   const chosen = () => { const from = clockMin(start.value), to = clockMin(end.value); if (from !== null && to !== null && to > from) length = to - from; };
-  for (const type of ['change', 'input']) { start.addEventListener(type, moved); end.addEventListener(type, chosen); }
+  start.addEventListener('change', moved); end.addEventListener('change', chosen);   // 다 적고 칸을 벗어날 때
   return () => { length = 60; chosen(); };   // 창을 열거나 값을 새로 채운 뒤에 부름
 }
 // 할 일은 끝 시각이 없을 수 있어, 일정이거나 끝을 적은 경우에만 따라감
 const resetAddClock = followClock('adStart', 'adEnd', () => addKind() === 'event' || !!$('adEnd').value);
 // 여러 날짜리는 끝 시각이 다른 날이라 그대로 둠
 const resetEditClock = followClock('edStart', 'edEnd', () => $('edDate').value === $('edEndDate').value && (editState.kind === 'event' || !!$('edEnd').value));
-const BAD_MINUTE = '분은 0부터 59까지 숫자로 적어 주세요.';
+const BAD_CLOCK = '시간은 930이나 14:30처럼 적어 주세요.';
 const addKind = () => document.querySelector('input[name="kind"]:checked').value;
 function openAdd(preset = {}){
   if (!data?.connected) return toast('아직 불러오는 중이에요.');
@@ -2606,7 +2604,7 @@ $('addingForm').onsubmit = ev => {
     important: $('adImportant').checked, repeat: noDate ? '' : $('adRepeat').value, followFor};
   if (!body.title) return $('adError').textContent = '제목을 입력해 주세요.';
   if (!noDate && !body.date) return $('adError').textContent = '날짜를 골라 주세요.';
-  if (!allDay && ($('adStart').bad || $('adEnd').bad)) return $('adError').textContent = BAD_MINUTE;
+  if (!allDay && ($('adStart').bad || $('adEnd').bad)) return $('adError').textContent = BAD_CLOCK;
   if (!allDay && !body.start) return $('adError').textContent = '시작 시간을 입력하거나 종일을 선택해 주세요.';
   if (body.end && body.end <= body.start) return $('adError').textContent = '끝 시간은 시작 시간보다 늦어야 해요.';
   $('adding').close();
@@ -2752,7 +2750,7 @@ followDate('sb-start', 'sb-end', (to, from, end) => !end || end === from || end 
 $('editingForm').onsubmit = ev => {
   ev.preventDefault();
   const {item, kind, before, repeat} = editState, after = readEdit();
-  if (!$('edAllDay').checked && ($('edStart').bad || $('edEnd').bad)) return $('edError').textContent = BAD_MINUTE;
+  if (!$('edAllDay').checked && ($('edStart').bad || $('edEnd').bad)) return $('edError').textContent = BAD_CLOCK;
   if ($('edAllDay').checked) { /* 종일: 시간 없음 */ } else if (!after.start) return $('edError').textContent = '시작 시간을 입력하거나 종일을 선택해 주세요.';
   if (!after.title.trim()) return $('edError').textContent = '제목을 입력해 주세요.';
   if (after.endDate < after.date) return $('edError').textContent = '끝 날짜는 시작 날짜보다 빠를 수 없어요.';
