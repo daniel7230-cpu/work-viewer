@@ -1866,10 +1866,10 @@
     <p>할 일·일정, Task, 회의록, 자료 요청을 파일 하나로 저장해요. 증빙 파일은 들어가지 않아요. 암호가 없는 파일이라 보관 위치에 주의하세요.</p>
     <input type="file" id="restoreFile" accept=".json,application/json" hidden>
     <div class="actions"><button class="btn" type="button" id="restoreJson">백업 불러오기</button><button class="btn primary" type="button" id="saveJson">JSON으로 저장</button></div>
-    <h4>1년 기록 저장 (md)</h4>
-    <p>고른 해의 완료한 할 일과 일정(메모·결과 포함), 업무일지를 달마다 묶어 글 파일 하나로 저장해요. 메모장이나 옵시디언에서 열어 찾아볼 수 있어요. 다시 불러오는 백업은 아니고, 암호가 없으니 회사 PC에만 두세요.</p>
+    <h4>1년 기록 저장 (옵시디언용 md)</h4>
+    <p>고른 해의 기록을 Task마다, 회의마다, 달마다(완료한 할 일·일정·업무일지) 한 페이지씩 나눠 압축 파일로 저장해요. 압축 파일 안의 폴더를 옵시디언 폴더로 끌어 넣으세요. 다시 불러오는 백업은 아니고, 암호가 없으니 회사 PC에만 두세요.</p>
     <label>연도<select id="recordYear"></select></label>
-    <div class="actions"><button class="btn primary" type="button" id="saveRecord">md로 저장</button></div>
+    <div class="actions"><button class="btn primary" type="button" id="saveRecord">나눠서 저장</button></div>
     <h4>대시보드를 열 브라우저</h4>
     <label>"대시보드 시작"을 실행했을 때<select id="setBrowser"></select></label>
     <div id="browserPathRow" hidden><label>설치한 앱 아이콘이나 브라우저(.lnk · .exe)의 전체 경로<input type="text" id="setBrowserPath" autocomplete="off"></label></div>
@@ -2008,8 +2008,8 @@
 const SESSION = 'tablet';
 const IS_TAB = SESSION === 'tablet';
 if (IS_TAB) document.head.append(Object.assign(document.createElement('style'), {textContent: '.tab-only{display:revert!important}'}));   // 메일로 보내기는 태블릿에서만
-const PAGE_VERSION = '36936ae0a38b';
-const RELEASE = '2026.12.29-3';   // 업데이트 번호: 새 판을 보낼 때마다 올려요 (메일 본문에도 같은 번호를 적어요)
+const PAGE_VERSION = '8a78d44a81ad';
+const RELEASE = '2026.12.29-5';   // 업데이트 번호: 새 판을 보낼 때마다 올려요 (메일 본문에도 같은 번호를 적어요)
 // 이전 프로그램이 켜진 채 새 화면 파일만 읽힌 경우
 const staleText = () => store && store.version !== PAGE_VERSION
   ? '이전 버전 프로그램이 아직 켜져 있어서 저장이 제대로 안 돼요. [설정] → [대시보드 프로그램 종료]를 누른 뒤, 새 폴더의 "대시보드 시작" 파일을 다시 실행하세요.'
@@ -7255,7 +7255,7 @@ async function fillRecordYears(){
 }
 $('saveRecord').onclick = () => settingsAction(async () => {
   const file = await api('year-record', {year: $('recordYear').value});
-  saveBlob(file.name, new Blob([file.text], {type:'text/markdown;charset=utf-8'})); toast(`${file.name} 파일을 내려받았어요. 다운로드 폴더를 확인하세요.`, 5000);
+  saveBlob(file.name, new Blob([Uint8Array.from(atob(file.data), c => c.charCodeAt(0))], {type:'application/zip'})); toast(`${file.name}에 ${file.count}페이지를 저장했어요. 다운로드 폴더를 확인하세요.`, 5000);
 });
 $('restoreJson').onclick = () => $('restoreFile').click();
 $('restoreFile').onchange = () => settingsAction(async () => {

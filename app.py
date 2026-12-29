@@ -5614,19 +5614,24 @@ def backup_json(body):
 
 
 def year_record(body):
-    """한 해의 기록을 읽기용 md 글로: 달마다 완료한 할 일(완료한 날 기준) · 일정(날짜 기준, 오늘까지) · 업무일지.
-    year 가 없으면 기록이 있는 연도만. 숨긴 일정은 뺌."""
+    """한 해의 기록을 옵시디언용 md 여러 장(zip)으로: 차례, Task 마다 한 장, 회의마다 한 장, 달마다 한 장
+    (완료한 할 일은 완료한 날, 일정은 날짜 기준으로 오늘까지, 업무일지). year 가 없으면 기록이 있는 연도만. 숨긴 일정은 뺌."""
     hidden, today = {str(x) for x in load_config().get("hidden_events") or []}, date.today().isoformat()
     with LOCK, database() as db:
         items, logs = all_items(db, "todo"), all_items(db, "daylog")
-        names = {t["id"]: t["title"] for t in all_items(db, "bigtask") if not t.get("deleted")}
+        big = [bt_view(t) for t in all_items(db, "bigtask") if not t.get("deleted")]
+        meets, linked = [n for n in all_items(db, "note_") if not n.get("deleted")], bt_todos(db)
+    met = lambda n: n.get("date") or n.get("received") or n["created"][:10]
     tasks = sorted((i for i in items if i["kind"] == "task" and i["done"]), key=lambda i: i["done"])
     # 반복 일정은 완료해서 남은 회차만 (앞으로의 회차는 기록이 아님)
     events = sorted((i for i in items if i["kind"] == "event" and str(i["id"]) not in hidden and i["date"]
                      and (i["done"] or (not i["repeat"] and i["date"] <= today))), key=lambda i: (i["date"], i["start"]))
     logs = sorted((x for x in logs if x["text"].strip()), key=lambda x: x["date"])
-    dated = [(i["done"][:10], "task", i) for i in tasks] + [(i["date"], "event", i) for i in events] + [(x["date"], "log", x) for x in logs]
-    years = sorted({day[:4] for day, _, _ in dated}, reverse=True)
+    dated = [(i["done"][:10], "task", i) for i in tasks] + [(i["date"], "event", i) for i in events] + [(x["date"], "log", x) for x in logs] \
+        + [(met(n), "note", n) for n in sorted(meets, key=met)]
+    # Task 는 등록한 해부터 보관한 해(진행 중이면 올해)까지
+    spans = [(t["created"][:4], (t["done"] or today)[:4], t) for t in big]
+    years = sorted({day[:4] for day, _, _ in dated} | {str(y) for a, b, _ in spans for y in range(int(a), int(b) + 1)}, reverse=True)
     year = str(body.get("year") or "")
     if not year:
         return {"years": years}
@@ -5640,29 +5645,96 @@ def year_record(body):
         text = "\n".join(t for t in (item["memo"].strip(), item.get("result", "").strip()) if t)
         return [f"  > {line}".rstrip() for line in text.splitlines()]
 
-    out = [f"# {year}년 업무 기록", "", f"저장한 날: {named(today)}"]
+    def minutes(note):
+        note = fold_note(note)
+        facts = [NOTE_TYPES.get(note["type"], ""), f"참석 {note['attendees']}" if note["attendees"] else "", note["category"], note["status"]]
+        lines = [f"# {note['title']}", "", " · ".join(f for f in (named(met(note)), *facts) if f), ""]
+        lines += [note["body"].strip(), ""] if note["body"].strip() else []
+        if note["actions"]:
+            lines += ["## 액션", ""]
+            for a in note["actions"]:
+                about = " · ".join(v for v in (a.get("owner"), a.get("due") and f"기한 {a['due']}") if v)
+                lines.append(f"- [{'x' if a.get('done') else ' '}] {a['text']}" + (f" ({about})" if about else ""))
+            lines.append("")
+        return lines + (["## 변경 이력", "", note["history"].strip()] if note.get("history", "").strip() else [])
+
+    def whole_task(task):
+        facts = [", ".join(task["pjts"]), task["due"] and f"기한 {task['due']}", f"등록 {task['created'][:10]}",
+                 f"보관 {task['done'][:10]}" if task["done"] else "진행 중"]
+        lines = [f"# {task['title']}", "", " · ".join(f for f in facts if f), ""]
+        lines += ["## 개요", "", task["plan"].strip(), ""] if task["plan"].strip() else []
+        todo = [r for r in linked if r["bt"] == task["id"]]
+        if todo:
+            lines += ["## 할 일", ""]
+            for r in todo:
+                state = f"완료 {r['done'][:10]}" if r["done"] else f"기한 {r['due']}" if r["due"] else ""
+                lines.append(f"- [{'x' if r['done'] else ' '}] {r['title']}" + (f" ({state})" if state else ""))
+                lines += [f"  > {line}".rstrip() for line in r["result"].strip().splitlines()]
+            lines.append("")
+        lines += ["## 진행 사항", "", task["progress"].strip(), ""] if task["progress"].strip() else []
+        return lines + (["## 자료 링크", "", *[f"- {x['label']}: {x['path']}" for x in task["links"]], ""] if task["links"] else [])
+
+    root, files, used = f"업무기록-{year}", {}, set()
+
+    def page(folder, title):
+        """겹치지 않는 파일 이름. 파일 이름과 옵시디언 링크에 못 쓰는 글자는 뺌."""
+        name = re.sub(r"\s+", " ", re.sub(r'[\\/:*?"<>|#^\[\]\x00-\x1f]', " ", title)).strip(" .")[:80].strip(" .") or "제목 없음"
+        path, n = f"{folder}/{name}", 2
+        while path.lower() in used:
+            path, n = f"{folder}/{name} ({n})", n + 1
+        used.add(path.lower())
+        return path
+
+    def put(path, lines):
+        files[path] = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip() + "\n"
+
+    # 여러 해 폴더에 같은 이름의 Task 가 있어도 같은 해의 것으로 가도록 상대 위치로 링크
+    link = lambda path, up="../": f"[[{up}{path}|{path.split('/')[-1]}]]"
+    spanned = sorted((t for a, b, t in spans if a <= year <= b), key=lambda t: (bool(t["done"]), t["due"] or "9999", t["created"]))
+    task_page = {t["id"]: page("Task", t["title"]) for t in spanned}
+    names = {t["id"]: t["title"] for t in big}
+    for t in spanned:
+        put(task_page[t["id"]], whole_task(t))
+    months, note_pages = [], []
     for month in range(1, 13):
         part = [(day, kind, item) for day, kind, item in dated if day.startswith(f"{year}-{month:02d}")]
         if not part:
             continue
-        out += ["", f"## {year}년 {month}월"]
-        for kind, head in (("task", "완료한 할 일"), ("event", "일정"), ("log", "업무일지")):
+        out = [f"# {year}년 {month}월"]
+        for kind, head in (("task", "완료한 할 일"), ("event", "일정"), ("note", "회의록"), ("log", "업무일지")):
             rows = [(day, item) for day, k, item in part if k == kind]
             if rows:
-                out += ["", f"### {month}월 {head}", ""]
+                out += ["", f"## {head}", ""]
             for day, item in rows:
                 if kind == "log":
-                    out += [f"#### {named(day)}", "", item["text"].strip(), ""]
+                    out += [f"### {named(day)}", "", item["text"].strip(), ""]
+                    continue
+                if kind == "note":
+                    path = page("회의록", f"{day} {item['title']}")
+                    put(path, minutes(item)); note_pages.append(path)
+                    out.append(f"- {link(path)}")
                     continue
                 if kind == "task":
-                    more = f" · Task: {names[item['bt']]}" if item.get("bt") in names else ""
+                    bt = item.get("bt")
+                    more = f" · Task: {link(task_page[bt]) if bt in task_page else names[bt]}" if bt in names else ""
                 else:
                     span = f" ~ {named(item['endDate'])}" if item["endDate"] > day else ""
                     clock = f" {item['start']}{'~' + item['end'] if item['end'] else ''}" if item["start"] else ""
                     more = f" · {item['place']}" if item["place"] else ""
                     day = named(day) + span + clock
                 out += [f"- {named(day) if kind == 'task' else day} {item['title']}{more}", *notes(item)]
-    return {"name": f"업무기록-{year}.md", "text": "\n".join(out).rstrip() + "\n"}
+        path = page("월별", f"{year}-{month:02d}")
+        put(path, out); months.append(path)
+    first = [f"# {year}년 업무 기록", "", f"저장한 날: {named(today)}"]
+    for head, paths in (("월별", months), ("Task", task_page.values()), ("회의록", note_pages)):
+        if paths:
+            first += ["", f"## {head}", "", *[f"- {link(path, './')}" for path in paths]]
+    put(f"{year} 업무 기록", first)
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for path, text in files.items():
+            archive.writestr(f"{root}/{path}.md", text)
+    return {"name": f"{root}.zip", "count": len(files), "data": base64.b64encode(buffer.getvalue()).decode("ascii")}
 
 
 def backup_counts(rows):
