@@ -527,6 +527,12 @@
   .calgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center}
   .dow{font-size:12px;color:var(--muted)}
   .cday{border:1px solid transparent;background:transparent;border-radius:7px;padding:2px 0 3px;font:15px/1.15 var(--num);min-height:34px;color:var(--ink)}
+  /* 6주 보기의 달 구분: 달마다 다른 색을 옅게 깔아 둠 */
+  .mc1{--mc:#4f8fe8}.mc2{--mc:#e07a9a}.mc3{--mc:#4fae7a}.mc4{--mc:#d9a13c}.mc5{--mc:#8b74e0}.mc6{--mc:#2fa8a8}.mc7{--mc:#e08a5a}.mc8{--mc:#6b86d6}.mc9{--mc:#b56fc9}.mc10{--mc:#c78f45}.mc11{--mc:#5a9e8c}.mc12{--mc:#e8955a}
+  .cday.malt{background:color-mix(in srgb,var(--mc) 6.6%,transparent);border-radius:0;box-shadow:0 0 0 1px color-mix(in srgb,var(--mc) 6.6%,transparent)}
+  .cday.malt.today{border-radius:7px}
+  .bmc.malt{background:color-mix(in srgb,var(--mc) 3.9%,transparent)}
+  .bmc.mfirst .n{font-size:13.5px;font-weight:700}
   .cday:hover{background:var(--hover)}
   .dow.sun,.cday.sun{color:#ff9fae}
   .dow.sat,.cday.sat{color:#a5c6ff}
@@ -2044,7 +2050,7 @@ const SESSION = 'tablet';
 const IS_TAB = SESSION === 'tablet';
 if (IS_TAB) document.head.append(Object.assign(document.createElement('style'), {textContent: '.tab-only{display:revert!important}'}));   // 메일로 보내기는 태블릿에서만
 const PAGE_VERSION = 'cc00a616957e';
-const RELEASE = '2026.12.30-5';   // 업데이트 번호: 새 판을 보낼 때마다 올려요 (메일 본문에도 같은 번호를 적어요)
+const RELEASE = '2026.12.30-10';   // 업데이트 번호: 새 판을 보낼 때마다 올려요 (메일 본문에도 같은 번호를 적어요)
 // 이전 프로그램이 켜진 채 새 화면 파일만 읽힌 경우
 const staleText = () => store && store.version !== PAGE_VERSION
   ? '이전 버전 프로그램이 아직 켜져 있어서 저장이 제대로 안 돼요. [설정] → [대시보드 프로그램 종료]를 누른 뒤, 새 폴더의 "대시보드 시작" 파일을 다시 실행하세요.'
@@ -3534,6 +3540,8 @@ function monthSpan(view){
   const y = view.getFullYear(), m = view.getMonth(), lead = view.getDay();
   return {start: new Date(y, m, 1 - lead), cells: Math.ceil((lead + new Date(y, m + 1, 0).getDate()) / 7) * 7, month: m, title: `${y}년 ${m + 1}월`};
 }
+// 6주 보기에서 칸에 붙일 달 구분(달마다 다른 옅은 색)
+const monthMarks = d => ['malt', `mc${d.getMonth() + 1}`, ...(d.getDate() === 1 ? ['mfirst'] : [])];
 // ‹ › 로 갈 달. 6주 보기에서 기준 달(오늘, 넘겼으면 둘째 줄)의 앞이나 끝이 다 안 보이면 그 달부터
 function monthStep(view, n){
   if (view instanceof Date) return new Date(view.getFullYear(), view.getMonth() + n, 1);
@@ -3591,7 +3599,7 @@ function renderCalendar(){
   for (let i = 0; i < span.cells; i++) {
     const d = new Date(span.start.getFullYear(), span.start.getMonth(), span.start.getDate() + i), day = iso(d), items = dayItems(day), newMonth = m === null && d.getDate() === 1;
     const off = holidayName(day);
-    const cls = ['cday', (off || d.getDay()===0) && 'sun', !off && d.getDay()===6 && 'sat', m!==null && d.getMonth()!==m && 'other', newMonth && 'mfirst',
+    const cls = ['cday', (off || d.getDay()===0) && 'sun', !off && d.getDay()===6 && 'sat', m!==null && d.getMonth()!==m && 'other', ...(m===null ? monthMarks(d) : []),
       day===today && 'today', day===calPick && 'pick'].filter(Boolean).join(' ');
     const cell = button(cls, undefined, () => { calPick = day; if (m !== null && d.getMonth() !== m) calMonth = new Date(d.getFullYear(), d.getMonth(), 1); renderCalendar(); });
     const dots = el('span','dots');
@@ -3919,8 +3927,9 @@ function renderBigMonth(body){
     const d = new Date(span.start.getFullYear(), span.start.getMonth(), span.start.getDate() + i), day = iso(d), it = bigItems(day);
     const list = [...it.timed.map(e => [e, 'event']), ...it.allday.map(e => [e, 'event']), ...it.tasks.map(t => [t, 'task']), ...it.done.map(t => [t, 'done'])];
     const cell = el('div', 'bmc' + (m !== null && d.getMonth() !== m ? ' other' : '') + (day === today ? ' today' : ''));
+    if (m === null) cell.classList.add(...monthMarks(d));
     cell.dataset.day = day; boxes.push(cell);
-    cell.append(button('n', m === null && d.getDate() === 1 ? `${d.getMonth() + 1}/1` : `${d.getDate()}`, () => { bigMode = 'week'; remember('bigMode', bigMode); bigDay = day; renderBig(); }));
+    cell.append(button('n', m === null && d.getDate() === 1 ? `${d.getMonth() + 1}월 1일` : `${d.getDate()}`, () => { bigMode = 'week'; remember('bigMode', bigMode); bigDay = day; renderBig(); }));
     if (holidayName(day)) { cell.classList.add('hol'); cell.querySelector('.n').append(el('span', '', ` ${holidayName(day)}`)); }
     for (const [item, kind] of list.slice(0, 4)) {
       if (kind === 'done') { cell.append(doneChip(item)); continue; }
