@@ -106,6 +106,10 @@
   #btDetail textarea{width:100%;box-sizing:border-box;resize:vertical}
   .btadd{margin:6px 0}
   .btadd input[type=text]{flex:1;min-width:150px}
+  #btTmplTodos{margin-top:10px;max-height:300px;overflow:auto}
+  .tmpltodo{display:flex;gap:8px;align-items:center;padding:3px 0;font-size:14px}
+  .tmpltodo span{flex:1;min-width:0;overflow-wrap:anywhere}.tmpltodo small{flex:none;color:var(--muted);font-size:12px}
+  .tmpltodo input[type=date]{width:150px;flex:none;margin:0}.tmpltodo.skip span{color:var(--muted);text-decoration:line-through}
   .btline{flex-wrap:nowrap;padding:5px 0;border-bottom:1px solid var(--line)}
   .btadd{flex-wrap:nowrap}
   .btadd input[type=text]{width:auto;min-width:0}
@@ -326,7 +330,15 @@
   /* 달력 크게 보기 */
   #bigCal{display:flex;flex-direction:column;min-height:0}
   #bigCal .bchead{flex:1;margin:0}
-  #bigCal .bcbody{margin:10px 14px 14px}
+  #bigCal .bcbody{margin:10px 14px 14px;min-width:0}
+  .bcmid{flex:1;min-height:0;display:flex}
+  .bcside{flex:none;width:214px;margin:10px 14px 14px 0;padding:0 0 0 12px;border-left:1px solid var(--line);overflow:auto}
+  .bcside[hidden]{display:none}
+  .bcside h4{margin:12px 0 5px;font-size:12.5px;color:var(--ink2);font-weight:600}.bcside h4.late{color:var(--red)}
+  .bcside p{margin:2px 0 0;font-size:12px;line-height:1.45;color:var(--muted)}
+  .bcside .bchip{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:5px 9px;font-size:13px;border-radius:8px;touch-action:pan-y}
+  .bblk.todo{background:color-mix(in srgb,#5fd68a 22%,var(--solid));border-left-color:#3dbb6d}
+  @media (max-width:900px){.bcside,.sidebtn{display:none!important}}
   #bigCal .bchead small{display:inline!important;font-size:12px;color:var(--muted);letter-spacing:0;text-transform:none}
   @media (max-width:1200px){#bigCal .bchead small{display:none!important}}
   .bchead{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
@@ -336,6 +348,7 @@
   .bcbody{flex:1;min-height:0;overflow:auto;position:relative}
   .bcrow{display:grid;grid-template-columns:46px repeat(var(--n,7),minmax(0,1fr))}
   .bcbody>.bcrow:first-child{position:sticky;top:0;z-index:5;background:var(--solid)}
+  .bcbody>.bcall{position:sticky;top:0;z-index:5;background:var(--solid);max-height:170px;overflow-y:auto;scrollbar-width:none}
   .bch{padding:4px;text-align:center;font-size:12px;color:var(--ink2);border-left:1px solid var(--line)}
   .bch.today{color:var(--a);font-weight:bold}.bch.drop,.bcac.drop{background:color-mix(in srgb,var(--a) 22%,transparent)}
   .bcgut{font-size:11px;color:var(--muted);position:relative}
@@ -366,9 +379,12 @@
   .bchip.task{background:color-mix(in srgb,#5fd68a 24%,var(--solid));border-color:#5fd68a}
   .bchip.src{background:color-mix(in srgb,#e3b341 24%,var(--solid));border-color:#e3b341;cursor:pointer}
   .bchip.late{border-color:var(--red)}.bchip.done{opacity:.5;text-decoration:line-through}
-  .bmo{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:auto;grid-auto-rows:minmax(116px,1fr);gap:3px;min-height:100%}
+  .bmo{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:auto;grid-auto-rows:minmax(100px,1fr);gap:3px;min-height:100%}
   .bmo .dw{font-size:12px;text-align:center;color:var(--ink2);padding:2px}
-  .bmc{min-height:116px;border:1px solid var(--line);border-radius:6px;padding:3px 4px;display:flex;flex-direction:column;gap:2px}
+  .bmc{min-height:100px;min-width:0;border:1px solid var(--line);border-radius:6px;padding:3px 4px;display:flex;flex-direction:column;gap:2px}
+  .bmc .bchip{display:block;width:100%;box-sizing:border-box;flex:none;padding:2px 6px;border-radius:7px}
+  .dragtag{position:fixed;z-index:90;pointer-events:none;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;padding:3px 9px;border-radius:7px;background:var(--a);color:#fff;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+  .bmc.hol .n,.bch.hol,.bch.hol.today{color:var(--red)}
   .bmc.drop{outline:2px dashed var(--a);outline-offset:-3px}
   .bmc.other{opacity:.45}.bmc.today{border:2px solid var(--a)}
   .bmc .n{font-size:12px;color:var(--ink2);text-align:left;background:none;border:0;padding:0;cursor:pointer}
@@ -378,7 +394,7 @@
   dialog p{margin:6px 0;color:var(--ink2);font-size:13px}
   dialog label{display:block;font-size:13px;color:var(--ink2);margin-top:8px}
   dialog label.check{display:flex;gap:8px;align-items:center}
-  dialog label.check[hidden]{display:none}
+  dialog label[hidden],dialog label.check[hidden]{display:none}
   dialog label.check:not(.fuitem){width:fit-content}   /* 줄의 빈 곳을 눌러도 켜지지 않게 */
   input[type=text],input[type=password],input[type=date],input[type=number],textarea{width:100%;font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line2);border-radius:6px;padding:7px 10px;margin-top:3px;color-scheme:dark}
   textarea{resize:vertical}
@@ -515,6 +531,7 @@
   .dow.sun,.cday.sun{color:#ff9fae}
   .dow.sat,.cday.sat{color:#a5c6ff}
   .cday.other{opacity:.42}
+  .cday.mfirst{font-weight:700}
   .cday.today{border-color:var(--a);box-shadow:0 0 9px color-mix(in srgb,var(--a) 55%,transparent)}
   .cday.pick{background:color-mix(in srgb,var(--a) 38%,transparent);color:#fff}
   .dots{display:flex;justify-content:center;gap:2px;height:5px;margin-top:2px}
@@ -548,6 +565,11 @@
   .quick{padding:8px 12px 0}
   .quick input{margin:0;font-size:14.5px;border-radius:99px;padding:6px 14px}
   .quick[hidden]{display:none}
+  .quickhint{margin:5px 14px 0;font-size:13px;line-height:1.45;color:var(--ink2);display:flex;flex-wrap:wrap;gap:3px 8px;align-items:center}
+  .quickhint[hidden]{display:none}
+  .quickhint b{color:var(--a);font-weight:600}.quickhint span{min-width:0;overflow-wrap:anywhere;flex:1 1 100%}
+  .quickhint button{font:inherit;font-size:12.5px;color:var(--ink2);background:none;border:1px solid var(--line2);border-radius:99px;padding:2px 10px;cursor:pointer}
+  .quickhint button:hover{background:var(--hover)}
   .waiting:empty{display:none}
   .waiting{padding:6px 12px 0;display:flex;flex-direction:column;gap:4px}
   .wait{display:flex;align-items:center;gap:8px;font-size:13.5px;border:1px dashed var(--a);border-radius:8px;padding:4px 6px 4px 10px;background:color-mix(in srgb,var(--a) 12%,transparent)}
@@ -1120,6 +1142,7 @@
   :root[data-theme="modern"] dialog{border-radius:16px;border-color:var(--line);box-shadow:0 30px 80px -20px rgba(16,24,40,.35)}
   :root[data-theme="modern"] dialog::backdrop{background:rgba(24,30,52,.42)}
   :root[data-theme="modern"] .bblk{box-shadow:0 2px 8px rgba(16,24,40,.12);background:color-mix(in srgb,var(--b) 14%,#fff)}
+  :root[data-theme="modern"] .bblk.todo{background:color-mix(in srgb,#5fd68a 18%,#fff)}
   :root[data-theme="modern"] .bcol.today,:root[data-theme="modern"] .bcbody.dayone .bcol.today{background-color:color-mix(in srgb,var(--a) 6%,#fff)}
   :root[data-theme="modern"] .bcbody.dayone .bcol{background-color:#fafbfd}
 
@@ -1178,6 +1201,7 @@
   :root[data-theme="mdark"] .ev.next .orbit::after{background:var(--solid);border-color:var(--a);box-shadow:0 0 0 4px color-mix(in srgb,var(--a) 20%,transparent)}
   :root[data-theme="mdark"] dialog{border-radius:16px;border-color:var(--line);box-shadow:0 30px 80px -20px rgba(16,24,40,.35)}
   :root[data-theme="mdark"] .bblk{box-shadow:0 2px 8px rgba(0,0,0,.4);background:color-mix(in srgb,var(--b) 14%,var(--solid))}
+  :root[data-theme="mdark"] .bblk.todo{background:color-mix(in srgb,#5fd68a 18%,var(--solid))}
   :root[data-theme="mdark"] .bcol.today,:root[data-theme="mdark"] .bcbody.dayone .bcol.today{background-color:color-mix(in srgb,var(--a) 6%,var(--solid))}
   :root[data-theme="mdark"] .bcbody.dayone .bcol{background-color:#fafbfd}
 </style>
@@ -1241,6 +1265,7 @@
     <section class="card glass" data-col="tasks">
       <div class="head"><i></i><h2>해야 할 일</h2><small>TO-DO</small><span class="tools"><button class="btn" id="mailCopy" type="button" title="지연·오늘·이번 주 일정과 할 일을 메일에 붙여 넣을 수 있게 복사">메일용 복사</button><button class="btn" data-new="task">+ 추가</button></span></div>
       <form class="quick" id="quick" autocomplete="off"><input type="text" id="quickTitle" maxlength="200" aria-label="빠른 할 일 추가"></form>
+      <div class="quickhint" id="quickHint" aria-live="polite" hidden></div>
       <div class="waiting" id="taskWaiting"></div>
       <div class="scroll" id="tasks"></div>
     </section>
@@ -1270,7 +1295,7 @@
             <label>마감일<input type="date" id="btDue"></label>
                       </div>
           <div class="btpjts" id="btPjtPick" role="group" aria-label="프로젝트"></div>
-          <div class="btacts"><button class="btn" type="button" id="btArchive"></button><button class="btn" type="button" id="btDelete">삭제</button></div>
+          <div class="btacts"><button class="btn" type="button" id="btArchive"></button><button class="btn" type="button" id="btToTmpl">틀로 저장</button><button class="btn" type="button" id="btDelete">삭제</button></div>
           <h4>개요</h4>
           <textarea id="btPlan" rows="5" maxlength="10000" aria-label="개요" placeholder="어떤 업무인지 적어요"></textarea>
           <h4>할 일</h4>
@@ -1337,7 +1362,7 @@
     </section>
   </div>
   <div class="pane" id="paneCal" hidden>
-    <section class="card glass isscard" id="bigCal"><div class="head"><i></i><h2>달력</h2><div class="bchead" id="bcHead"></div></div><div class="bcbody" id="bcBody"></div></section>
+    <section class="card glass isscard" id="bigCal"><div class="head"><i></i><h2>달력</h2><div class="bchead" id="bcHead"></div></div><div class="bcmid"><div class="bcbody" id="bcBody"></div><aside class="bcside" id="bcSide" aria-label="시간 없는 할 일" hidden></aside></div></section>
   </div>
   <div class="pane" id="paneMeeting" hidden>
     <section class="card glass isscard">
@@ -1464,9 +1489,11 @@
 <dialog id="btNewDialog">
   <form id="btNewForm" autocomplete="off">
     <h3>Task 등록</h3>
+    <label id="btTmplRow">틀<select id="btTmpl"></select></label>
     <label>이름<input type="text" id="btNewTitle" maxlength="200"></label>
     <label>마감일 (선택)<input type="date" id="btNewDue"></label>
     <label>개요 (선택)<textarea id="btNewPlan" rows="7" maxlength="10000" placeholder="어떤 업무인지 적어요"></textarea></label>
+    <div id="btTmplTodos" hidden></div>
     <div class="error" id="btNewError"></div>
     <div class="actions"><button class="btn" type="button" data-close>닫기</button><button class="btn primary">등록</button></div>
   </form>
@@ -1925,6 +1952,16 @@
     <p>Task에서 눌러 고르는 목록이에요. 이름을 바꾸면 그 프로젝트를 고른 Task도 함께 바뀌어요.</p>
     <div id="pjtRows"></div>
     <form id="pjtForm" class="btadd" autocomplete="off"><input type="text" id="pjtNew" maxlength="60" aria-label="새 프로젝트" placeholder="새 프로젝트 이름"><button class="btn">추가</button></form>
+    <h4>Task 틀</h4>
+    <p>순서가 정해진 업무를 저장해 두면, [+ Task 등록]에서 틀을 고르고 마감일만 넣어도 할 일이 날짜까지 채워져요. 만든 Task에서 [틀로 저장]을 눌러도 돼요.</p>
+    <div id="btTmplRows"></div>
+    <form id="btTmplForm" autocomplete="off">
+      <label>틀 이름<input type="text" id="btTmplTitle" maxlength="200" placeholder="예: 월간보고" required></label>
+      <label>할 일 (한 줄에 하나, | 뒤에 마감 며칠 전인지)<textarea id="btTmplList" rows="7" maxlength="10000" placeholder="업체에 자료 요청 | 7&#10;미접수 업체 확인 | 3&#10;취합본 작성 | 2&#10;제출 | 0"></textarea></label>
+      <label>개요 (선택)<textarea id="btTmplPlan" rows="3" maxlength="10000"></textarea></label>
+      <div class="error" id="btTmplError"></div>
+      <div class="actions"><button class="btn" type="button" id="btTmplNew">새로 적기</button><button class="btn primary" id="btTmplSave">틀 저장</button></div>
+    </form>
   </section>
 
   <section data-pane="meeting">
@@ -2006,8 +2043,8 @@
 const SESSION = 'tablet';
 const IS_TAB = SESSION === 'tablet';
 if (IS_TAB) document.head.append(Object.assign(document.createElement('style'), {textContent: '.tab-only{display:revert!important}'}));   // 메일로 보내기는 태블릿에서만
-const PAGE_VERSION = '8a78d44a81ad';
-const RELEASE = '2026.12.29-6';   // 업데이트 번호: 새 판을 보낼 때마다 올려요 (메일 본문에도 같은 번호를 적어요)
+const PAGE_VERSION = 'cc00a616957e';
+const RELEASE = '2026.12.30-5';   // 업데이트 번호: 새 판을 보낼 때마다 올려요 (메일 본문에도 같은 번호를 적어요)
 // 이전 프로그램이 켜진 채 새 화면 파일만 읽힌 경우
 const staleText = () => store && store.version !== PAGE_VERSION
   ? '이전 버전 프로그램이 아직 켜져 있어서 저장이 제대로 안 돼요. [설정] → [대시보드 프로그램 종료]를 누른 뒤, 새 폴더의 "대시보드 시작" 파일을 다시 실행하세요.'
@@ -2471,7 +2508,7 @@ const defaultList = kind => listIds(kind)[0] || '';
 function syncQuick(){
   const id = defaultList('task');
   $('quick').hidden = !id;
-  if (id) $('quickTitle').placeholder = '할 일 입력 후 Enter (오늘)';
+  if (id) $('quickTitle').placeholder = '할 일 입력 (예: 금요일 3시 회의)';
 }
 function renderWaiting(){
   for (const [kind, box] of [['task','taskWaiting'], ['event','eventWaiting']]) {
@@ -2610,14 +2647,72 @@ $('addingForm').onsubmit = ev => {
   $('adding').close();
   queueAdd(body, error => openAdd({...body, noDate: noDate || undefined, error}));
 };
-$('quick').onsubmit = ev => {
-  ev.preventDefault();
-  const title = $('quickTitle').value.trim();
-  if (!title) return;
-  $('quickTitle').value = '';
-  queueAdd({kind:'task', title, date: iso(new Date()), start:'', end:'', important:false},
-    () => { if (!$('quickTitle').value) $('quickTitle').value = title; });
-};
+// ---- 빠른 입력: 맨 앞이나 맨 끝에 적은 날짜·시간을 정해 둔 말로만 알아들음. 없으면 null
+const Q_DATE = [
+  [/(오늘|내일|모레|글피)/, (m, now) => plusDays(now, {오늘: 0, 내일: 1, 모레: 2, 글피: 3}[m[1]])],
+  [/(\d{1,2})일\s?(?:뒤|후)/, (m, now) => plusDays(now, +m[1])],
+  [/(?:(이번|다음|다다음)\s?주\s?)?([월화수목금토일])요일/, (m, now) => {
+    const to = '월화수목금토일'.indexOf(m[2]), at = (now.getDay() + 6) % 7;   // 한 주는 월~일
+    if (!m[1]) return plusDays(now, (to - at + 6) % 7 + 1);                     // 그냥 "금요일"은 내일부터 7일 안
+    const day = plusDays(now, to - at + 7 * {이번: 0, 다음: 1, 다다음: 2}[m[1]]);
+    return day < plusDays(now, 0) ? null : day;
+  }],
+  [/(\d{1,2})(?:\/|월\s?)(\d{1,2})일?/, (m, now) => {
+    const on = y => { const d = new Date(y, m[1] - 1, +m[2]); return d.getMonth() === m[1] - 1 && d.getDate() === +m[2] ? d : null; };
+    const day = on(now.getFullYear());
+    return day && day >= plusDays(now, 0) ? day : on(now.getFullYear() + 1);
+  }]];
+const Q_CLOCK = String.raw`(?:(오전|오후)\s?)?(\d{1,2})(?::(\d{2})|시(?:\s?(\d{1,2})분|\s?(반))?)`;
+// 오전·오후를 안 적으면 1~6시는 오후로 봄 (06:30처럼 0을 붙이면 적은 그대로)
+function quickMin(noon, hour, min, after){
+  let h = +hour; const m = +min;
+  if (h > 23 || m > 59 || (noon && (h < 1 || h > 12))) return null;
+  if (noon) h = h % 12 + (noon === '오후' ? 12 : 0);
+  else if (after == null ? h >= 1 && h <= 6 && hour[0] !== '0' : h * 60 + m <= after && h < 12) h += 12;
+  return h * 60 + m;
+}
+const Q_TIME = [
+  [new RegExp(String.raw`(?:(오전|오후)\s?)?(\d{1,2})\s?[~\-]\s?(\d{1,2})시`), m => { const s = quickMin(m[1], m[2], 0); return [s, s == null ? null : quickMin('', m[3], 0, s)]; }],
+  [new RegExp(String.raw`${Q_CLOCK}\s?[~\-]\s?${Q_CLOCK}`), m => { const s = quickMin(m[1], m[2], m[3] || m[4] || (m[5] ? 30 : 0)); return [s, s == null ? null : quickMin(m[6], m[7], m[8] || m[9] || (m[10] ? 30 : 0), s)]; }],
+  [new RegExp(Q_CLOCK), m => [quickMin(m[1], m[2], m[3] || m[4] || (m[5] ? 30 : 0)), undefined]]];
+function readQuick(text, now = new Date()){
+  let title = text.trim(), day = null, time = null;
+  const bite = (list, good) => {
+    for (const [re, read] of list) for (const form of [`^(?:${re.source})(?:까지|에)?(?=\\s(?!전(?:\\s|$))|$)`, `(?:^|\\s)(?:${re.source})(?:까지|에)?$`]) {
+      const m = title.match(new RegExp(form)); if (!m) continue;
+      const got = read(m, now), rest = title.replace(m[0], ' ').trim();
+      if (good(got) && rest) { title = rest; return got; }
+    }
+    return null;
+  };
+  for (let i = 0; i < 2; i++) {
+    time ||= bite(Q_TIME, t => t[0] != null && (t[1] === undefined || (t[1] != null && t[1] > t[0])));
+    day ||= bite(Q_DATE, d => !!d);
+  }
+  if (!day && !time) return null;
+  return {title, date: iso(day || now), start: time ? clockText(time[0]) : '', end: time?.[1] ? clockText(time[1]) : ''};
+}
+let quickPlain = false;   // 이번 줄은 날짜를 알아듣지 않고 적은 그대로
+function showQuick(){
+  const text = $('quickTitle').value, got = readQuick(text), box = $('quickHint');
+  if (!text.trim()) quickPlain = false;
+  box.hidden = !got; if (!got) return box.replaceChildren();
+  const line = el('span'), swap = button('', quickPlain ? '날짜 알아듣기' : '적은 그대로', () => { quickPlain = !quickPlain; showQuick(); $('quickTitle').focus(); });
+  if (quickPlain) { line.append(el('b', '', '오늘 할 일'), ` · ${text.trim()}`); return box.replaceChildren(line, swap); }
+  const year = toDate(got.date) - new Date() > 180 * 864e5 ? `${got.date.slice(0, 4)}년 ` : '';
+  line.append(el('b', '', `${year}${label(got.date)}${got.start ? ` ${got.start}${got.end ? '~' + got.end : ''}` : ''}`), ` · ${got.title}`);
+  box.replaceChildren(line, button('', '일정으로 저장', () => sendQuick('event')), swap);
+}
+$('quickTitle').addEventListener('input', showQuick);
+function sendQuick(kind){
+  const text = $('quickTitle').value.trim(), got = quickPlain ? null : readQuick(text);
+  if (!text) return;
+  $('quickTitle').value = ''; showQuick();
+  queueAdd({kind, title: got?.title || text, date: got?.date || iso(new Date()), start: got?.start || '',
+    end: got?.end || (kind === 'event' && got?.start ? hourLater(got.start) : ''), important: false},
+    () => { if (!$('quickTitle').value) { $('quickTitle').value = text; showQuick(); } });
+}
+$('quick').onsubmit = ev => { ev.preventDefault(); sendQuick('task'); };
 document.querySelectorAll('[data-new]').forEach(b => b.onclick = ev => { ev.stopPropagation(); openAdd({kind: b.dataset.new}); });
 
 // ---------------------------------------------------------------- 삭제
@@ -3427,7 +3522,44 @@ function syncHistoryButtons(){
 }
 
 // ---------------------------------------------------------------- 작은 달력
-let calMonth = null;            // 보고 있는 달(1일). null이면 이번 달
+let calMonth = null;            // 보고 있는 달(1일). null이면 이번 주를 둘째 줄에 둔 6주, {start}면 그 주부터 6주(휠로 넘긴 것)
+const plusDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const rollStart = () => { const now = new Date(); return plusDays(now, -now.getDay() - 7); };
+// 달력에 그릴 칸: 달을 고르면 그 달 1일~말일, 아니면 6주 (말일에도 앞으로의 일정이 보이게)
+function monthSpan(view){
+  if (!(view instanceof Date)) {
+    const start = view ? view.start : rollStart(), end = plusDays(start, 41);
+    return {start, end, cells: 42, month: null, title: `${start.getMonth() + 1}/${start.getDate()} ~ ${end.getMonth() + 1}/${end.getDate()}`};
+  }
+  const y = view.getFullYear(), m = view.getMonth(), lead = view.getDay();
+  return {start: new Date(y, m, 1 - lead), cells: Math.ceil((lead + new Date(y, m + 1, 0).getDate()) / 7) * 7, month: m, title: `${y}년 ${m + 1}월`};
+}
+// ‹ › 로 갈 달. 6주 보기에서 기준 달(오늘, 넘겼으면 둘째 줄)의 앞이나 끝이 다 안 보이면 그 달부터
+function monthStep(view, n){
+  if (view instanceof Date) return new Date(view.getFullYear(), view.getMonth() + n, 1);
+  const span = monthSpan(view), at = view ? plusDays(view.start, 10) : new Date(), y = at.getFullYear(), m = at.getMonth();
+  const whole = n < 0 ? new Date(y, m, 1) >= span.start : new Date(y, m + 1, 0) <= span.end;
+  return new Date(y, m + (whole ? n : 0), 1);
+}
+// 휠: 한 주씩 위아래로. 제자리로 오면 null
+function weekStep(view, n){
+  const start = plusDays(monthSpan(view).start, 7 * n);
+  return +start === +rollStart() ? null : {start};
+}
+// 마우스 휠 한 칸 = 한 줄. 터치패드는 조금씩 오는 값을 모아서 셈
+function wheelWeeks(box, ready, go){
+  let sum = 0, last = 0, moved = 0;
+  box.addEventListener('wheel', ev => {
+    if (ev.ctrlKey || ev.shiftKey || !ev.deltaY || !ready()) return;
+    ev.preventDefault();
+    const now = performance.now();
+    if (now - last > 250 || sum * ev.deltaY < 0) sum = 0;
+    last = now; sum += ev.deltaY * (ev.deltaMode ? 33 : 1);
+    if (Math.abs(sum) < 50 || now - moved < 60) return;
+    const n = Math.sign(sum); sum = 0; moved = now; go(n);
+  }, {passive: false});
+}
+wheelWeeks($('cal'), () => true, n => { calMonth = weekStep(calMonth, n); renderCalendar(); });
 let calPick = iso(new Date());  // 고른 날짜
 function dayItems(day){
   const on = data?.connected ? data : {events:[], tasks:[]};
@@ -3447,29 +3579,29 @@ function doneItems(day){
 }
 function renderCalendar(){
   const now = new Date(), today = iso(now);
-  const first = calMonth || new Date(now.getFullYear(), now.getMonth(), 1);
-  const y = first.getFullYear(), m = first.getMonth();
-  const move = n => { calMonth = new Date(y, m + n, 1); renderCalendar(); };
+  const span = monthSpan(calMonth), m = span.month;
+  const move = n => { calMonth = monthStep(calMonth, n); renderCalendar(); };
   const nav = el('div','calnav');
   const prev = button('tool','‹', () => move(-1)); prev.setAttribute('aria-label','이전 달');
   const next = button('tool','›', () => move(1)); next.setAttribute('aria-label','다음 달');
   const back = button('tool','오늘', () => { calMonth = null; calPick = iso(new Date()); renderCalendar(); });
-  nav.append(prev, el('b','',`${y}년 ${m+1}월`), next, back);
+  nav.append(prev, el('b','',span.title), next, back);
   const grid = el('div','calgrid');
   week.forEach((w, n) => grid.append(el('span','dow'+(n===0?' sun':n===6?' sat':''), w)));
-  const lead = first.getDay(), cells = Math.ceil((lead + new Date(y, m+1, 0).getDate()) / 7) * 7;
-  for (let i = 0; i < cells; i++) {
-    const d = new Date(y, m, 1 - lead + i), day = iso(d), items = dayItems(day);
-    const cls = ['cday', d.getDay()===0 && 'sun', d.getDay()===6 && 'sat', d.getMonth()!==m && 'other',
+  for (let i = 0; i < span.cells; i++) {
+    const d = new Date(span.start.getFullYear(), span.start.getMonth(), span.start.getDate() + i), day = iso(d), items = dayItems(day), newMonth = m === null && d.getDate() === 1;
+    const off = holidayName(day);
+    const cls = ['cday', (off || d.getDay()===0) && 'sun', !off && d.getDay()===6 && 'sat', m!==null && d.getMonth()!==m && 'other', newMonth && 'mfirst',
       day===today && 'today', day===calPick && 'pick'].filter(Boolean).join(' ');
-    const cell = button(cls, undefined, () => { calPick = day; if (d.getMonth() !== m) calMonth = new Date(d.getFullYear(), d.getMonth(), 1); renderCalendar(); });
+    const cell = button(cls, undefined, () => { calPick = day; if (m !== null && d.getMonth() !== m) calMonth = new Date(d.getFullYear(), d.getMonth(), 1); renderCalendar(); });
     const dots = el('span','dots');
     if (items.events.length) dots.append(el('i','ev-dot'));
     if (items.tasks.length) dots.append(el('i','tk'));
     if (items.requests.length) dots.append(el('i','rq'));
     if (items.done.length && !dots.children.length) dots.append(el('i','dn'));
-    cell.append(el('div','',d.getDate()), dots);
-    cell.setAttribute('aria-label', `${label(day)} 일정 ${items.events.length}, 할 일 ${items.tasks.length}, 자료 ${items.requests.length}${items.done.length ? `, 완료 ${items.done.length}` : ''}`);
+    cell.append(el('div','',newMonth ? `${d.getMonth()+1}/1` : d.getDate()), dots);
+    if (off) cell.title = off;
+    cell.setAttribute('aria-label', `${label(day)}${off ? ` ${off},` : ''} 일정 ${items.events.length}, 할 일 ${items.tasks.length}, 자료 ${items.requests.length}${items.done.length ? `, 완료 ${items.done.length}` : ''}`);
     onMenu(cell, () => [
       ['이 날짜에 할 일 추가', () => openAdd({kind:'task', date: day})],
       ['이 날짜에 일정 추가', () => openAdd({kind:'event', date: day})],
@@ -3483,7 +3615,7 @@ function renderCalendar(){
   $('cal').replaceChildren(nav, grid, legend);
 
   const box = $('calDay'), items = dayItems(calPick), q = id => `[data-id="${CSS.escape(id)}"]`;
-  box.replaceChildren(el('div','group'+(calPick===today?' today':''), (calPick===today?'오늘 · ':'')+label(calPick)));
+  box.replaceChildren(el('div','group'+(calPick===today?' today':''), (calPick===today?'오늘 · ':'')+label(calPick)+(holidayName(calPick) ? ` · ${holidayName(calPick)}` : '')));
   const add = (cls, title, sub, col, id, item) => {
     const shown = () => document.querySelector(`#${col} ${q(id)}`);
     // 일정은 접어 둔 것이면 펼치고 2주 뒤면 수정, 할 일은 칸에 없으면 바로 수정
@@ -3506,6 +3638,10 @@ function renderCalendar(){
 // ---------------------------------------------------------------- 달력 크게 보기 (월간 · 주간 시간표, 끌어서 수정·복제)
 const HOUR_PX = 48, SNAP = 15, DEF_FROM = 6, DEF_TO = 20;
 let bigMode = keep('bigMode', 'week'), bigDay = iso(new Date()), bigDrag = null;
+let bigMonth = null;   // 월간에서 보고 있는 것 (calMonth 와 같은 방식)
+wheelWeeks($('bcBody'), () => bigMode === 'month' && (!bigDrag || !!bigDrag.again), n => {
+  bigMonth = weekStep(bigMonth, n); bigDay = bigMonth ? iso(plusDays(bigMonth.start, 7)) : iso(new Date()); renderBig(); bigDrag?.again();   // 끄는 중이면 새로 그린 칸에서 놓을 자리를 다시 찾음
+});
 const weekStart = day => moveDays(day, -toDate(day).getDay());
 const fmtMin = m => m >= 1440 ? '23:59' : clockText(m);
 const bigNote = text => toast(text, 4000);
@@ -3525,7 +3661,7 @@ async function duplicateAndEdit(item, kind){
   const copy = id && [...data.tasks, ...data.events].find(x => x.id === id);
   if (copy) { toast('복제했어요. 날짜·시간을 바꿔 저장하세요.', 4000); openEdit(copy, kind); }
 }
-// 끌어서 바꾸기: 며칠 옮길지(shift)와 새 시간(s, f 분 단위; 없으면 그대로)
+// 끌어서 바꾸기: 며칠 옮길지(shift, 날짜 글자면 그 날로)와 새 시간(s, f 분 단위; 없으면 그대로)
 async function commitMove(item, kind, shift, s, f, copy){
   try {
     if (copy) {
@@ -3534,7 +3670,7 @@ async function commitMove(item, kind, shift, s, f, copy){
     } else {
       const before = (await api('task-detail', {taskId: item.id})).values, monthly = before.repeat === 'monthly';
       if (item.repeat && !monthly && !confirm('반복 항목이에요. 바꾼 내용이 앞으로의 모든 반복에 적용돼요.\n계속할까요?')) return renderBig();
-      const after = {...before, date: moveDays(before.date, shift), endDate: moveDays(before.endDate || before.date, shift)};
+      const after = {...before, ...(typeof shift === 'string' ? {date: shift, endDate: shift} : {date: moveDays(before.date, shift), endDate: moveDays(before.endDate || before.date, shift)})};
       if (s != null) { after.start = fmtMin(s); after.end = fmtMin(f); }
       await api('edit-task', {taskId: item.id, before, after, once: monthly});
       await load(); await loadState();
@@ -3586,7 +3722,7 @@ function overDay(x, cols, y){   // y 는 월간처럼 칸이 여러 줄일 때�
   return c?.dataset.day;
 }
 // 위·아래 끝을 끌면 시간, 가운데를 끌면 시간과 날짜. Alt를 누른 채 놓으면 복제
-function startBlockDrag(ev, e, blk, cols, from, to, s0, f0, day0){
+function startBlockDrag(ev, e, kind, blk, cols, from, to, s0, f0, day0){
   if (ev.button !== 0) return;
   ev.preventDefault();
   const mode = ev.target.dataset?.rz || 'move', min = from * 60, max = to * 60;
@@ -3612,9 +3748,9 @@ function startBlockDrag(ev, e, blk, cols, from, to, s0, f0, day0){
   const up = () => {
     removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
     bigDrag = null;
-    if (!d.moved) return clickItem(e, 'event');
+    if (!d.moved) return clickItem(e, kind);
     if (d.day === day0 && d.s === s0 && d.f === f0) return renderBig();
-    commitMove(e, 'event', daysBetween(day0, d.day), d.s, d.f, d.alt && mode === 'move');
+    commitMove(e, kind, daysBetween(day0, d.day), d.s, d.f, d.alt && mode === 'move');
   };
   addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
 }
@@ -3623,19 +3759,80 @@ function startChipDrag(ev, item, kind, day0, cells, month){
   if (ev.button !== 0) return;
   ev.preventDefault();
   const d = bigDrag = {x0: ev.clientX, y0: ev.clientY, day: day0, moved: false, alt: ev.altKey};
+  // 월간은 휠로 넘기면 칸을 새로 그리므로 그때그때 찾고, 무엇을 옮기는지 이름표를 커서 옆에 띄움
+  const tag = month ? el('div', 'dragtag', item.title) : null; let last = ev;
+  if (month) d.again = () => { d.moved = true; move(last); };
   const move = m => {
+    last = m;
     if (!d.moved && Math.abs(m.clientX - d.x0) < 4 && Math.abs(m.clientY - d.y0) < 4) return;
+    if (month) {
+      cells = [...$('bcBody').querySelectorAll('.bmc')];
+      if (!tag.isConnected) document.body.append(tag);
+      tag.style.left = `${Math.min(m.clientX + 14, innerWidth - 230)}px`; tag.style.top = `${m.clientY + 14}px`;
+    }
     d.moved = true; d.alt = m.altKey; d.day = month ? overDay(m.clientX, cells, m.clientY) || day0 : overDay(m.clientX, cells) || d.day;
     cells.forEach(c => c.classList.toggle('drop', c.dataset.day === d.day));
   };
   const up = () => {
     removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
-    bigDrag = null;
+    bigDrag = null; tag?.remove();
     if (!d.moved) return clickItem(item, kind);
     if (d.day === day0) return renderBig();
     commitMove(item, kind, daysBetween(day0, d.day), null, null, d.alt);
   };
   addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+}
+// ---- 시간 없는 할 일 목록: 시간표로 끌면 그 날짜·시간(1시간), [종일] 줄에 놓으면 날짜만
+function startListDrag(ev, item){
+  if (ev.button !== 0) return;
+  const x0 = ev.clientX, y0 = ev.clientY, tag = el('div', 'dragtag', item.title), ghost = el('div', 'bblk make');
+  let moved = false, drop = null; bigDrag = {};
+  const move = m => {
+    if (!moved && Math.abs(m.clientX - x0) < 4 && Math.abs(m.clientY - y0) < 4) return;
+    moved = true; if (!tag.isConnected) document.body.append(tag);
+    tag.style.left = `${Math.min(m.clientX + 14, innerWidth - 230)}px`; tag.style.top = `${m.clientY + 14}px`;
+    const box = document.elementFromPoint(m.clientX, m.clientY)?.closest('#bcBody .bcol, #bcBody .bcac');
+    document.querySelectorAll('#bcBody .bcac').forEach(c => c.classList.toggle('drop', c === box));
+    ghost.remove(); drop = null;
+    if (!box) return;
+    if (box.classList.contains('bcac')) return drop = {day: box.dataset.day};
+    const from = +box.dataset.from * 60, to = +box.dataset.to * 60;
+    const s = Math.max(from, Math.min(to - 60, from + Math.floor((m.clientY - box.getBoundingClientRect().top) / HOUR_PX * 60 / SNAP) * SNAP));
+    drop = {day: box.dataset.day, s, f: s + 60};
+    Object.assign(ghost.style, {top: (s - from) * HOUR_PX / 60 + 'px', height: HOUR_PX + 'px', left: '2px', width: 'calc(100% - 4px)'});
+    ghost.textContent = `${clockText(s)}~${fmtMin(s + 60)}`; box.append(ghost);
+  };
+  const end = go => {
+    removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel);
+    bigDrag = null; tag.remove(); ghost.remove();
+    if (!go) return renderBig();
+    if (!moved) return clickItem(item, 'task');
+    if (!drop || (drop.s == null && drop.day === item.end)) return renderBig();
+    commitMove(item, 'task', drop.day, drop.s ?? null, drop.f ?? null, false);
+  };
+  const up = () => end(true), cancel = () => end(false);   // 목록을 위아래로 밀면(터치) 취소로 옴
+  addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', cancel);
+}
+function renderSide(){
+  const box = $('bcSide'), top = box.scrollTop, on = bigMode !== 'month' && keep('bigSide', 'on') === 'on';
+  box.hidden = !on; if (!on) return;
+  const today = iso(new Date()), sunday = moveDays(today, (7 - toDate(today).getDay()) % 7);
+  // 시간이 있으면 시간표에, 며칠짜리는 [종일] 줄에 이미 있음
+  const list = (data?.connected ? data.tasks : []).filter(t => !t.source && !t.time && (t.start || '') === (t.end || '') && !gone(t.id) && !pending.has(t.id))
+    .sort((a, b) => (a.end || '9').localeCompare(b.end || '9'));
+  const groups = [['지연', t => t.end && t.end < today], ['오늘', t => t.end === today], ['이번 주', t => t.end > today && t.end <= sunday], ['그 뒤', t => t.end > sunday], ['날짜 없음', t => !t.end]];
+  box.replaceChildren(el('p', '', '끌어서 빈 시간에 놓으세요.'));
+  for (const [name, test] of groups) {
+    const rows = list.filter(test); if (!rows.length) continue;
+    box.append(el('h4', name === '지연' ? 'late' : '', `${name} ${rows.length}`));
+    for (const t of rows) {
+      const b = button('bchip task', `${t.end && t.end !== today ? label(t.end) + ' ' : ''}${t.title}`); b.title = `${t.title}\n시간표로 끌면 그 시간으로 · [종일] 줄에 놓으면 날짜만`;
+      b.onpointerdown = ev => startListDrag(ev, t); b.onclick = ev => { if (!ev.detail) clickItem(t, 'task'); };
+      onMenu(b, () => bigMenu(t, 'task')); box.append(b);
+    }
+  }
+  if (!list.length) box.append(el('p', '', '시간을 정할 할 일이 없어요.'));
+  box.scrollTop = top;
 }
 function bigChip(item, kind, day, cells){
   const late = kind === 'task' && item.end < iso(new Date());
@@ -3651,18 +3848,19 @@ function renderBigWeek(body){
   const start = weekStart(bigDay), one = bigMode === 'day', days = one ? [bigDay] : Array.from({length: 7}, (_, i) => moveDays(start, i)), today = iso(new Date());
   body.style.setProperty('--n', days.length);
   const per = days.map(bigItems);
-  const timedDone = e => e.kind === 'event' && e.time && e.start === e.end;
-  const rows = per.map(p => [...p.timed, ...p.done.filter(timedDone)].map(e => { const [s, f] = spanOf(e); return {e, s, f}; }));
+  const timedDone = e => e.time && e.start === e.end, timedTask = t => timedDone(t) && !t.source;
+  const rows = per.map(p => [...p.timed.map(e => [e, 'event']), ...p.tasks.filter(timedTask).map(t => [t, 'task']), ...p.done.filter(timedDone).map(e => [e, e.kind])]
+    .map(([e, kind]) => { const [s, f] = spanOf(e); return {e, kind, s, f}; }));
   const all = rows.flat();
   const from = Math.min(DEF_FROM, ...all.map(x => Math.floor(x.s / 60))), to = Math.max(DEF_TO, ...all.map(x => Math.ceil(x.f / 60)));
   const H = (to - from) * HOUR_PX;
   const head = el('div', 'bcrow'); head.append(el('div', 'bcgut'));
-  days.forEach((d, i) => head.append(el('div', 'bch' + (d === today ? ' today' : ''), label(d))));
+  for (const d of days) { const off = holidayName(d), h = el('div', 'bch' + (d === today ? ' today' : '') + (off ? ' hol' : ''), label(d)); if (off) h.append(' ', el('small', '', off)); head.append(h); }
   const allRow = el('div', 'bcrow bcall'); allRow.append(el('div', 'bcgut', '종일'));
   const cells = days.map(d => { const c = el('div', 'bcac'); c.dataset.day = d; return c; });
   days.forEach((d, i) => {
     for (const e of per[i].allday) cells[i].append(bigChip(e, 'event', d, cells));
-    for (const t of per[i].tasks) cells[i].append(bigChip(t, 'task', d, cells));
+    for (const t of per[i].tasks) if (!timedTask(t)) cells[i].append(bigChip(t, 'task', d, cells));
     for (const t of per[i].done) if (!timedDone(t)) cells[i].append(doneChip(t));
     onMenu(cells[i], () => [['이 날짜에 일정 추가', () => addFromBig({kind: 'event', date: d})], ['이 날짜에 할 일 추가', () => addFromBig({kind: 'task', date: d})]]);
   });
@@ -3670,11 +3868,11 @@ function renderBigWeek(body){
   const grid = el('div', 'bcrow'), gut = el('div', 'bcgut'); gut.style.height = H + 'px';
   for (let h = from; h <= to; h++) { const s = el('span', '', h === to ? '' : `${h}시`); s.style.top = (h - from) * HOUR_PX + 'px'; if (h < to) gut.append(s); }
   grid.append(gut);
-  const cols = days.map(d => { const c = el('div', 'bcol' + (d === today ? ' today' : '')); c.dataset.day = d; c.style.height = H + 'px'; return c; });
+  const cols = days.map(d => { const c = el('div', 'bcol' + (d === today ? ' today' : '')); c.dataset.day = d; c.dataset.from = from; c.dataset.to = to; c.style.height = H + 'px'; return c; });
   cols.forEach((col, i) => {
     layoutDay(rows[i]);
     for (const x of rows[i]) {
-      const blk = el('div', 'bblk'), e = x.e;
+      const blk = el('div', 'bblk' + (x.kind === 'task' ? ' todo' : '')), e = x.e;
       blk.style.top = (x.s - from * 60) * HOUR_PX / 60 + 'px'; blk.style.height = Math.max(18, (x.f - x.s) * HOUR_PX / 60) + 'px';
       blk.style.left = `calc(${x.col / x.n * 100}% + 1px)`; blk.style.width = `calc(${100 / x.n}% - 3px)`;
       blk.title = `${e.title}\n끌어서 시간·날짜 바꾸기 · 위아래 끝을 끌면 길이 · Alt+끌기 복제`;
@@ -3686,8 +3884,8 @@ function renderBigWeek(body){
       }
       if (pending.has(e.id)) blk.classList.add('done');
       for (const side of ['t', 'b']) { const r = el('div', 'rz ' + side); r.dataset.rz = side === 't' ? 'top' : 'bottom'; blk.append(r); }
-      blk.onpointerdown = ev => startBlockDrag(ev, e, blk, cols, from, to, x.s, x.f, days[i]);
-      onMenu(blk, () => bigMenu(e, 'event'));
+      blk.onpointerdown = ev => startBlockDrag(ev, e, x.kind, blk, cols, from, to, x.s, x.f, days[i]);
+      onMenu(blk, () => bigMenu(e, x.kind));
       col.append(blk);
     }
     if (days[i] === today && nowMin() >= from * 60 && nowMin() < to * 60) { const n = el('div', 'bnow'); n.style.top = (nowMin() - from * 60) * HOUR_PX / 60 + 'px'; col.append(n); }
@@ -3710,20 +3908,20 @@ function renderBigWeek(body){
     };
   });
   grid.append(...cols);
-  body.append(head, allRow, grid);
+  body.append(head, allRow, grid); allRow.style.top = head.offsetHeight + 'px';   // 시간표를 내려도 날짜와 [종일] 줄은 그대로 보임
   return one ? label(days[0]) : `${label(days[0])} ~ ${label(days[6])}`;
 }
 function renderBigMonth(body){
-  const base = toDate(bigDay), y = base.getFullYear(), m = base.getMonth(), today = iso(new Date());
-  const lead = new Date(y, m, 1).getDay(), cells = Math.ceil((lead + new Date(y, m + 1, 0).getDate()) / 7) * 7;
+  const span = monthSpan(bigMonth), m = span.month, today = iso(new Date());
   const grid = el('div', 'bmo'), boxes = [];
   week.forEach(w => grid.append(el('div', 'dw', w)));
-  for (let i = 0; i < cells; i++) {
-    const d = new Date(y, m, 1 - lead + i), day = iso(d), it = bigItems(day);
+  for (let i = 0; i < span.cells; i++) {
+    const d = new Date(span.start.getFullYear(), span.start.getMonth(), span.start.getDate() + i), day = iso(d), it = bigItems(day);
     const list = [...it.timed.map(e => [e, 'event']), ...it.allday.map(e => [e, 'event']), ...it.tasks.map(t => [t, 'task']), ...it.done.map(t => [t, 'done'])];
-    const cell = el('div', 'bmc' + (d.getMonth() !== m ? ' other' : '') + (day === today ? ' today' : ''));
+    const cell = el('div', 'bmc' + (m !== null && d.getMonth() !== m ? ' other' : '') + (day === today ? ' today' : ''));
     cell.dataset.day = day; boxes.push(cell);
-    cell.append(button('n', `${d.getDate()}`, () => { bigMode = 'week'; remember('bigMode', bigMode); bigDay = day; renderBig(); }));
+    cell.append(button('n', m === null && d.getDate() === 1 ? `${d.getMonth() + 1}/1` : `${d.getDate()}`, () => { bigMode = 'week'; remember('bigMode', bigMode); bigDay = day; renderBig(); }));
+    if (holidayName(day)) { cell.classList.add('hol'); cell.querySelector('.n').append(el('span', '', ` ${holidayName(day)}`)); }
     for (const [item, kind] of list.slice(0, 4)) {
       if (kind === 'done') { cell.append(doneChip(item)); continue; }
       const b = el('button', `bchip ${kind === 'task' ? 'task' : ''}${item.source ? ' src' : ''}${pending.has(item.id) ? ' done' : ''}`, `${item.time ? item.time + ' ' : ''}${item.title}`);
@@ -3738,18 +3936,24 @@ function renderBigMonth(body){
     grid.append(cell);
   }
   body.append(grid);
-  return `${y}년 ${m + 1}월`;
+  return span.title;
+}
+function sideButton(){
+  const on = keep('bigSide', 'on') === 'on', b = button('tool sidebtn' + (on ? ' on' : ''), '할 일 목록', () => { remember('bigSide', on ? 'off' : 'on'); renderBig(); });
+  b.setAttribute('aria-pressed', on); return b;
 }
 function renderBig(){
   const body = $('bcBody'), top = body.scrollTop, hadScroll = body.dataset.scrolled === '1';
   const head = $('bcHead');
-  body.replaceChildren(); body.classList.toggle('dayone', bigMode === 'day');
+  body.replaceChildren(); body.classList.toggle('dayone', bigMode === 'day'); renderSide();
   const title = bigMode === 'month' ? renderBigMonth(body) : renderBigWeek(body);
-  const step = n => { const d = toDate(bigDay); bigDay = bigMode === 'week' ? moveDays(bigDay, 7 * n) : bigMode === 'day' ? moveDays(bigDay, n) : iso(new Date(d.getFullYear(), d.getMonth() + n, 1)); renderBig(); };
-  const mode = (name, text) => { const b = button('tool' + (bigMode === name ? ' on' : ''), text, () => { bigMode = name; remember('bigMode', name); renderBig(); }); return b; };
+  const step = n => { if (bigMode === 'month') { bigMonth = monthStep(bigMonth, n); bigDay = iso(bigMonth); } else bigDay = moveDays(bigDay, bigMode === 'week' ? 7 * n : n); renderBig(); };
+  // 주·일에서 월로 올 때: 보던 날이 6주 안이면 6주 보기, 아니면 그 달
+  const toMonth = () => { const s = monthSpan(null), d = toDate(bigDay); bigMonth = d >= s.start && d <= s.end ? null : new Date(d.getFullYear(), d.getMonth(), 1); };
+  const mode = (name, text) => { const b = button('tool' + (bigMode === name ? ' on' : ''), text, () => { if (name === 'month' && bigMode !== 'month') toMonth(); bigMode = name; remember('bigMode', name); renderBig(); }); return b; };
   head.replaceChildren(mode('month', '월'), mode('week', '주'), mode('day', '일'), button('tool', '‹', () => step(-1)), el('b', '', title), button('tool', '›', () => step(1)),
-    button('tool', '오늘', () => { bigDay = iso(new Date()); renderBig(); }), el('span', 'sp'),
-    el('small', '', bigMode !== 'month' ? '끌어서 시간·날짜 수정 · 위아래 끝=길이 · Alt+끌기=복제 · 빈 곳 끌기=새 일정' : '끌어서 날짜 바꾸기 · 날짜 숫자를 누르면 그 주로 이동'));
+    button('tool', '오늘', () => { bigDay = iso(new Date()); bigMonth = null; renderBig(); }), ...(bigMode === 'month' ? [] : [sideButton()]), el('span', 'sp'),
+    el('small', '', bigMode !== 'month' ? '끌어서 시간·날짜 수정 · 위아래 끝=길이 · Alt+끌기=복제 · 빈 곳 끌기=새 일정' : '휠로 한 주씩 이동 · 끌어서 날짜 바꾸기 · 날짜 숫자를 누르면 그 주로 이동'));
   head.querySelectorAll('button')[0].setAttribute('aria-label', '월간'); head.querySelectorAll('button')[1].setAttribute('aria-label', '주간'); head.querySelectorAll('button')[2].setAttribute('aria-label', '일간');
   if (bigMode !== 'month') body.scrollTop = hadScroll ? top : Math.max(0, (Math.max(8, 0) - Math.min(DEF_FROM, 6)) * HOUR_PX - 20);
   else body.scrollTop = 0;
@@ -6327,7 +6531,7 @@ function btRemove(b){
 }
 function btMenu(b){
   const ids = btActiveIds(), at = ids.indexOf(b.id);
-  return [['열기', () => showBigTask(b.id)], ['보고용 복사', () => copy(btReport(b), '복사했어요. 메일에 붙여 넣으세요.')], [b.star ? '별표 해제' : '별표 (상단에)', () => btStar(b)],
+  return [['열기', () => showBigTask(b.id)], ['보고용 복사', () => copy(btReport(b), '복사했어요. 메일에 붙여 넣으세요.')], [b.star ? '별표 해제' : '별표 (상단에)', () => btStar(b)], ['틀로 저장', () => btToTemplate(b)],
     ...(at > 0 ? [['위로', () => btMove(b.id, at - 1)]] : []), ...(at >= 0 && at < ids.length - 1 ? [['아래로', () => btMove(b.id, at + 1)]] : []),
     [b.done ? '다시 열기' : '완료 → 보관함', () => btAct({action: b.done ? 'reopen' : 'archive', id: b.id})], '-', ['삭제', () => btRemove(b), 'danger']];
 }
@@ -6478,18 +6682,80 @@ function renderBigTasks(){
   }));
 }
 $('fuNoteOpen').onclick = () => { $('fuDialog').close(); showNote(fuNote); };
+// ---- Task 틀: 순서가 정해진 업무의 할 일을 마감일에서 거꾸로 세어 채움
+const btTmpls = () => store?.taskTmpl || [];
+let btTmplId = '', btPicked = [], btFilled = {title: '', plan: ''};
+// 마감 며칠 전. 일요일·공휴일이면 앞 근무일로(토요일은 근무일), 이미 지난 날이면 오늘로
+function tmplDay(due, before){
+  if (!due) return '';
+  let d = toDate(due); const today = iso(new Date());
+  if (!before) return due;
+  d = plusDays(d, -before);
+  for (let i = 0; i < 31 && (d.getDay() === 0 || holidayName(iso(d))); i++) d = plusDays(d, -1);
+  return iso(d) < today && due >= today ? today : iso(d);
+}
+function drawBtTmplTodos(){
+  const box = $('btTmplTodos'), due = $('btNewDue').value;
+  box.hidden = !btPicked.length; if (box.hidden) return box.replaceChildren();
+  box.replaceChildren(el('small', '', due ? '함께 만들 할 일이에요. 날짜를 고치거나 체크를 풀어 뺄 수 있어요.' : '마감일을 넣으면 할 일의 날짜가 채워져요.'), ...btPicked.map(t => {
+    if (!t.edited) t.date = tmplDay(due, t.before);
+    const row = el('label', 'tmpltodo' + (t.on ? '' : ' skip')), on = el('input'), day = el('input');
+    on.type = 'checkbox'; on.checked = t.on; on.onchange = () => { t.on = on.checked; row.classList.toggle('skip', !t.on); };
+    day.type = 'date'; day.value = t.date; day.setAttribute('aria-label', `${t.title} 날짜`); day.onchange = () => { t.date = day.value; t.edited = true; };
+    row.append(on, el('span', '', t.title), el('small', '', t.before ? `${t.before}일 전` : '마감일'), day); return row;
+  }));
+}
+$('btTmpl').onchange = () => {
+  const t = btTmpls().find(x => x.id === $('btTmpl').value);
+  btPicked = (t?.todos || []).map(x => ({...x, on: true}));
+  // 직접 적은 이름·개요는 지우지 않음
+  for (const [id, key] of [['btNewTitle', 'title'], ['btNewPlan', 'plan']]) if (!$(id).value.trim() || $(id).value === btFilled[key]) $(id).value = btFilled[key] = t?.[key] || '';
+  drawBtTmplTodos();
+};
+$('btNewDue').addEventListener('change', drawBtTmplTodos);
 $('btNew').onclick = () => {
   $('btNewForm').reset(); $('btNewError').textContent = '';
+  btPicked = []; btFilled = {title: '', plan: ''}; drawBtTmplTodos();
+  $('btTmplRow').hidden = !btTmpls().length;
+  $('btTmpl').replaceChildren(new Option('고르지 않음', ''), ...btTmpls().map(t => new Option(t.title, t.id)));
   $('btNewDialog').showModal(); $('btNewTitle').focus();
 };
 $('btNewForm').onsubmit = async ev => {
   ev.preventDefault();
   const title = $('btNewTitle').value.trim();
   if (!title) { $('btNewError').textContent = 'Task 이름을 입력해 주세요.'; return; }
-  const r = await btSave({title, due: $('btNewDue').value, plan: $('btNewPlan').value});
+  const todos = btPicked.filter(t => t.on).map(t => ({title: t.title, date: t.date}));
+  const r = await btSave({title, due: $('btNewDue').value, plan: $('btNewPlan').value, todos});
   if (!r) return;
   $('btNewDialog').close(); btView = 'active'; showBigTask(r.id);
+  if (todos.length) scheduleSync();
 };
+function fillBtTmpl(t, id){
+  btTmplId = id; $('btTmplError').textContent = ''; $('btTmplTitle').value = t.title; $('btTmplPlan').value = t.plan;
+  $('btTmplList').value = t.todos.map(x => `${x.title.replace(/\|/g, '/')} | ${x.before}`).join('\n'); $('btTmplSave').textContent = id ? '고친 내용 저장' : '틀 저장';
+}
+const clearBtTmpl = () => fillBtTmpl({title: '', plan: '', todos: []}, '');
+function drawBtTmplRows(){
+  $('btTmplRows').replaceChildren(...btTmpls().map(t => btLine(button('bttag grow', t.title, () => fillBtTmpl(t, t.id)), `할 일 ${t.todos.length}개`, async () => {
+    if (confirm(`'${t.title}' Task 틀을 삭제할까요?\n이 틀로 만든 Task는 그대로 있어요. Ctrl+Z로 되돌릴 수 있어요.`) && await act('task-tmpl', {action: 'delete', id: t.id})) { if (btTmplId === t.id) clearBtTmpl(); drawBtTmplRows(); }
+  }, t.title)));
+}
+$('btTmplNew').onclick = () => { clearBtTmpl(); $('btTmplTitle').focus(); };
+$('btTmplForm').onsubmit = async ev => {
+  ev.preventDefault(); $('btTmplError').textContent = '';
+  try { await api('task-tmpl', {action: 'save', id: btTmplId, title: $('btTmplTitle').value, plan: $('btTmplPlan').value, todos: $('btTmplList').value}); }
+  catch (e) { $('btTmplError').textContent = e.message; return; }
+  toast('Task 틀을 저장했어요.'); await loadState(); clearBtTmpl(); drawBtTmplRows();
+};
+// 만든 Task의 할 일을 마감 며칠 전으로 바꿔 틀 칸에 채움. [틀 저장]을 눌러야 저장
+function btToTemplate(b){
+  const todos = btTodosOf(b.id).slice().sort((x, y) => (x.due || '9').localeCompare(y.due || '9'));
+  openSettings('task');
+  fillBtTmpl({title: b.title, plan: b.plan, todos: todos.map(t => ({title: t.title, before: b.due && t.due && t.due < b.due ? Math.min(365, daysBetween(t.due, b.due)) : 0}))}, '');
+  $('btTmplTitle').scrollIntoView({block: 'center'}); $('btTmplTitle').focus();
+  toast(b.due ? '할 일과 날짜를 틀에 채웠어요. 고친 뒤 [틀 저장]을 누르세요.' : '마감일이 없어 모두 0일 전으로 채웠어요. 숫자를 고친 뒤 [틀 저장]을 누르세요.', 6000);
+}
+$('btToTmpl').onclick = () => { const b = bigTasks().find(x => x.id === btShown); if (b) btToTemplate(b); };
 for (const [id, key] of [['btTitle','title'], ['btDue','due'], ['btPlan','plan'], ['btProgress','progress']])
   $(id).onchange = () => { if (btShown) btSave({id: btShown, [key]: $(id).value}); };
 $('btArchive').onclick = () => {
@@ -6957,6 +7223,12 @@ const QUOTES = `사람은 극복되어야 할 그 무엇이다. (니체)
 // 관공서 공휴일 (우주항공청 2027 월력요항, 2026년은 달력 자료). 그 밖의 해와 임시공휴일은 설정에서 더함
 const HOLIDAYS = `2026-01-01 2026-02-16 2026-02-17 2026-02-18 2026-03-01 2026-03-02 2026-05-01 2026-05-05 2026-05-24 2026-05-25 2026-06-03 2026-06-06 2026-07-17 2026-08-15 2026-08-17 2026-09-24 2026-09-25 2026-09-26 2026-10-03 2026-10-05 2026-10-09 2026-12-25
 2027-01-01 2027-02-06 2027-02-07 2027-02-08 2027-02-09 2027-03-01 2027-05-01 2027-05-03 2027-05-05 2027-05-13 2027-06-06 2027-07-17 2027-07-19 2027-08-15 2027-08-16 2027-09-14 2027-09-15 2027-09-16 2027-10-03 2027-10-04 2027-10-09 2027-10-11 2027-12-25 2027-12-27`.split(/\s+/);
+// 이름: 해마다 같은 날 + 음력 등. 여기 없는 것은 대체공휴일
+const HOLI_NAMES = {'01-01': '신정', '03-01': '삼일절', '05-01': '노동절', '05-05': '어린이날', '06-06': '현충일', '07-17': '제헌절', '08-15': '광복절', '10-03': '개천절', '10-09': '한글날', '12-25': '성탄절',
+  '2026-02-16': '설날 연휴', '2026-02-17': '설날', '2026-02-18': '설날 연휴', '2026-05-24': '부처님오신날', '2026-06-03': '지방선거', '2026-09-24': '추석 연휴', '2026-09-25': '추석', '2026-09-26': '추석 연휴',
+  '2027-02-06': '설날 연휴', '2027-02-07': '설날', '2027-02-08': '설날 연휴', '2027-05-13': '부처님오신날', '2027-09-14': '추석 연휴', '2027-09-15': '추석', '2027-09-16': '추석 연휴'};
+const holidayName = day => HOLIDAYS.includes(day) ? HOLI_NAMES[day] || HOLI_NAMES[day.slice(5)] || '대체공휴일'
+  : (alarmInfo().holidays || '').split(/[\s,]+/).includes(day) ? '휴일' : '';
 const alarmInfo = () => store?.alarm || {items: [], daily: true, quotes: null, time: '08:00'};
 const alWhen = x => (x.every === 'year' ? `${x.month}/${x.day}` : `${x.day}일`) + ({next: ' · 휴일이면 다음 평일', prev: ' · 휴일이면 앞 평일'}[x.off] || '');
 function isOffDay(d){
@@ -7200,7 +7472,7 @@ function openSettings(tab){
   $('dataDir').textContent = store?.dataDir || '';
   $('verInfo').textContent = `업데이트 번호 ${RELEASE} · 확인코드 ${PAGE_VERSION.slice(0, 8)}` + (store?.newFiles ? '\n폴더의 파일이 이 화면보다 새 판이에요. 프로그램을 껐다 켜야 적용돼요.' : '');
   $('verInfo').style.whiteSpace = 'pre-line';
-  drawPjtRows();
+  drawPjtRows(); clearBtTmpl(); drawBtTmplRows();
   drawSync();
   fillDayForm();
   if (!$('settings').open) $('settings').showModal();

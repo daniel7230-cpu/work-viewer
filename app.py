@@ -445,6 +445,7 @@ def get_state():
             "btTodos": bt_todos(db),
             "pjtList": pjt_names(db),
             "noteTmpl": note_templates(db),
+            "taskTmpl": task_templates(db),
             "alarm": alarm_data(db),
             "dayForm": day_form(db),
         }
@@ -1364,9 +1365,71 @@ def tmpl_meta(body):
     return {}
 
 
+TMPL_TODOS = 40     # 틀 하나에 넣는 할 일 수
+
+
+def task_templates(db):
+    item = read_item(db, "tasktmpl", "main")
+    return list(item["items"]) if item else []
+
+
+def tmpl_todos(text):
+    """한 줄에 하나, "할 일 | 마감 며칠 전". 숫자가 없으면 마감일(0)."""
+    rows = []
+    for line in clean_block(text, 10000).split("\n"):
+        if not line.strip():
+            continue
+        name, _, when = line.partition("|")
+        name, when = clean_text(name), when.strip()
+        found = re.fullmatch(r"(?:마감\s*)?(\d{1,3})\s*(?:일\s*(?:전)?)?", when)
+        if not name:
+            raise AppError(f"할 일 이름이 없는 줄이 있어요: {line.strip()[:40]}")
+        if when and when not in ("마감일", "당일") and not found:
+            raise AppError(f"'{name[:40]}' 줄의 | 뒤에는 마감 며칠 전인지 숫자로 적어 주세요.")
+        rows.append({"title": name, "before": int(found.group(1)) if found else 0})
+    if len(rows) > TMPL_TODOS:
+        raise AppError(f"할 일은 {TMPL_TODOS}개까지 넣을 수 있어요.")
+    return rows
+
+
+def task_tmpl(body):
+    """순서가 정해진 업무의 틀(이름·개요·할 일과 마감 며칠 전)."""
+    action, item_id = body.get("action"), str(body.get("id") or "")
+    if action not in ("save", "delete"):
+        raise AppError("알 수 없는 동작이에요.")
+    title, plan = clean_text(body.get("title")), clean_block(body.get("plan"), 10000)
+    todos = tmpl_todos(body.get("todos")) if action == "save" else []
+    if action == "save" and not title:
+        raise AppError("틀 이름을 적어 주세요.")
+
+    def edit(db, put):
+        items = task_templates(db)
+        if action == "delete":
+            items = [t for t in items if t["id"] != item_id]
+        else:
+            row = {"id": item_id or secrets.token_hex(6), "title": title, "plan": plan, "todos": todos}
+            if any(t["id"] == item_id for t in items):
+                items = [row if t["id"] == item_id else t for t in items]
+            else:
+                items.append(row)
+        if len(items) > 30:
+            raise AppError("Task 틀은 30개까지 저장할 수 있어요.")
+        put("tasktmpl", "main", {"items": items})
+
+    change("Task 틀 삭제" if action == "delete" else "Task 틀 저장", edit)
+    return {}
+
+
 def bt_save(body):
     item_id = str(body.get("id") or "")
     new_id = item_id or secrets.token_hex(8)
+    # 틀로 만들 때 함께 넣는 할 일. Task 와 한 번에 저장해서 되돌리기도 한 번
+    todos = [] if item_id else body.get("todos") or []
+    if not isinstance(todos, list) or len(todos) > TMPL_TODOS or not all(isinstance(t, dict) for t in todos):
+        raise AppError("할 일 목록이 올바르지 않아요.")
+    todos = [(clean_text(t.get("title")), clean_date(t.get("date"))) for t in todos]
+    if not all(name for name, _ in todos):
+        raise AppError("할 일 이름을 입력해 주세요.")
 
     def edit(db, put):
         item = dict(live_bt(db, item_id)) if item_id else {"id": new_id, "title": "", "due": "", "pjts": [], "plan": "",
@@ -1388,6 +1451,12 @@ def bt_save(body):
         if not item["title"]:
             raise AppError("Task 이름을 입력해 주세요.")
         put("bigtask", new_id, item)
+        order = next_order(db, "todo") if todos else 0
+        for n, (name, day) in enumerate(todos):
+            todo_id = secrets.token_hex(8)
+            put("todo", todo_id, {"id": todo_id, "kind": "task", "bt": new_id, "title": name, "date": day, "endDate": day,
+                                  "start": "", "end": "", "important": False, "place": "", "memo": "", "repeat": "",
+                                  "day": date.fromisoformat(day).day if day else 0, "done": "", "created": now_text(), "order": order + n})
 
     change("Task 수정" if item_id else "Task 등록", edit)
     return {"id": new_id}
@@ -5597,7 +5666,7 @@ def delete_fields(body):
 
 # ---------------------------------------------------------------- JSON 백업
 BACKUP_LIMIT = 200_000_000
-BACKUP_NAMES = (("bigtask", "Task"), ("pjtlist", "프로젝트 목록"), ("todo", "할 일·일정"), ("note_", "회의록"), ("notetmpl", "회의 틀"), ("alarm", "알림"), ("daylog", "업무일지"), ("diary", "예전 업무일지"), ("equip", "장비"), ("issue", "이슈"),
+BACKUP_NAMES = (("bigtask", "Task"), ("pjtlist", "프로젝트 목록"), ("todo", "할 일·일정"), ("note_", "회의록"), ("notetmpl", "회의 틀"), ("tasktmpl", "Task 틀"), ("alarm", "알림"), ("daylog", "업무일지"), ("diary", "예전 업무일지"), ("equip", "장비"), ("issue", "이슈"),
                 ("safety", "안전품질"), ("request", "자료 요청"), ("fieldtag", "현장 설치"))
 
 
@@ -5844,7 +5913,7 @@ def day_work(body):
 
 
 # ---------------------------------------------------------------- PC↔태블릿 합치기
-MERGE_KINDS = {"todo": "할 일·일정", "note_": "회의록", "bigtask": "Task", "diary": "업무일지", "request": "자료 요청", "pjtlist": "프로젝트 목록", "daylog": "업무일지", "notetmpl": "회의 틀", "alarm": "알림", "dayform": "업무일지 양식"}
+MERGE_KINDS = {"todo": "할 일·일정", "note_": "회의록", "bigtask": "Task", "diary": "업무일지", "request": "자료 요청", "pjtlist": "프로젝트 목록", "daylog": "업무일지", "notetmpl": "회의 틀", "tasktmpl": "Task 틀", "alarm": "알림", "dayform": "업무일지 양식"}
 
 
 def merge_json(body):
@@ -5880,7 +5949,7 @@ def merge_json(body):
                 new = value
             elif kind == "pjtlist":
                 new = {**old, "names": list(dict.fromkeys([*old.get("names", []), *value.get("names", [])]))}
-            elif kind == "notetmpl":   # 양쪽에서 만든 틀을 모두 남김
+            elif kind in ("notetmpl", "tasktmpl"):   # 양쪽에서 만든 틀을 모두 남김
                 have = {t["id"] for t in old.get("items", [])} | {t["title"] for t in old.get("items", [])}
                 new = {**old, "items": [*old.get("items", []),
                                         *(t for t in value.get("items", []) if t["id"] not in have and t["title"] not in have)]}
@@ -5919,7 +5988,7 @@ POST_ROUTES = {
     "settings": save_settings, "browser": browser_setup, "open": open_item, "completed": done_list, "done-all": done_all,
     "shortcut": save_shortcut, "delete": delete_item, "reorder": reorder, "group": save_group,
     "request": save_request, "request-action": request_action, "target": update_target,
-    "bt-save": bt_save, "pjt-meta": pjt_meta, "tmpl-meta": tmpl_meta, "alarm-meta": alarm_meta, "bt-action": bt_action,
+    "bt-save": bt_save, "pjt-meta": pjt_meta, "tmpl-meta": tmpl_meta, "task-tmpl": task_tmpl, "alarm-meta": alarm_meta, "bt-action": bt_action,
     "undo": lambda body: step(False), "redo": lambda body: step(True),
     "field-save": save_field, "field-add": add_fields, "field-paste": paste_fields, "field-group": group_fields,
     "field-group-dates": group_dates, "field-fill": fill_fields, "field-delete": delete_fields,
