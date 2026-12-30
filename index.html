@@ -529,9 +529,9 @@
   .cday{border:1px solid transparent;background:transparent;border-radius:7px;padding:2px 0 3px;font:15px/1.15 var(--num);min-height:34px;color:var(--ink)}
   /* 6주 보기의 달 구분: 달마다 다른 색을 옅게 깔아 둠 */
   .mc1{--mc:#4f8fe8}.mc2{--mc:#e07a9a}.mc3{--mc:#4fae7a}.mc4{--mc:#d9a13c}.mc5{--mc:#8b74e0}.mc6{--mc:#2fa8a8}.mc7{--mc:#e08a5a}.mc8{--mc:#6b86d6}.mc9{--mc:#b56fc9}.mc10{--mc:#c78f45}.mc11{--mc:#5a9e8c}.mc12{--mc:#e8955a}
-  .cday.malt{background:color-mix(in srgb,var(--mc) 6.6%,transparent);border-radius:0;box-shadow:0 0 0 1px color-mix(in srgb,var(--mc) 6.6%,transparent)}
+  .cday.malt{background:color-mix(in srgb,var(--mc) 8.5%,transparent);border-radius:0;box-shadow:0 0 0 1px color-mix(in srgb,var(--mc) 8.5%,transparent)}
   .cday.malt.today{border-radius:7px}
-  .bmc.malt{background:color-mix(in srgb,var(--mc) 3.9%,transparent)}
+  .bmc.malt{background:color-mix(in srgb,var(--mc) 5.5%,transparent)}
   .bmc.mfirst .n{font-size:13.5px;font-weight:700}
   .cday:hover{background:var(--hover)}
   .dow.sun,.cday.sun{color:#ff9fae}
@@ -2050,7 +2050,7 @@ const SESSION = 'tablet';
 const IS_TAB = SESSION === 'tablet';
 if (IS_TAB) document.head.append(Object.assign(document.createElement('style'), {textContent: '.tab-only{display:revert!important}'}));   // 메일로 보내기는 태블릿에서만
 const PAGE_VERSION = 'cc00a616957e';
-const RELEASE = '2026.12.30-10';   // 업데이트 번호: 새 판을 보낼 때마다 올려요 (메일 본문에도 같은 번호를 적어요)
+const RELEASE = '2026.12.30-13';   // 업데이트 번호: 새 판을 보낼 때마다 올려요 (메일 본문에도 같은 번호를 적어요)
 // 이전 프로그램이 켜진 채 새 화면 파일만 읽힌 경우
 const staleText = () => store && store.version !== PAGE_VERSION
   ? '이전 버전 프로그램이 아직 켜져 있어서 저장이 제대로 안 돼요. [설정] → [대시보드 프로그램 종료]를 누른 뒤, 새 폴더의 "대시보드 시작" 파일을 다시 실행하세요.'
@@ -3024,7 +3024,7 @@ function renderDay(today, now){
 }
 let dayWidth = 0;
 new ResizeObserver(() => { if ($('day').clientWidth && $('day').clientWidth !== dayWidth) renderEvents(); }).observe($('day'));
-const EVENT_DAYS = 7, MORE_DAYS = 7;   // 일정 칸: 항상 보이는 날수(오늘 포함), 접어 두는 날수
+const EVENT_DAYS = 7, MORE_DAYS = 7, PAST_DAYS = 14;   // 일정 칸: 항상 보이는 날수(오늘 포함), 접어 두는 날수
 function renderEvents(){
   const box = $('events'), top = box.scrollTop, now = nowMin(); box.replaceChildren();
   if (!data?.connected) {
@@ -3041,6 +3041,8 @@ function renderEvents(){
   renderDay(today, now);
   if (!data.eventLists.length) box.append(emptyRow('설정에서 일정 목록을 골라 주세요.', '설정 열기'));
   renderLateEquip(box);
+  foldSection(box, data.events.filter(e => isPast(e) && !gone(e.id) && !held.has(e.id) && (!tagFilter.work || hashtags(e.title).includes(tagFilter.work)))
+    .sort((a,b) => b.end.localeCompare(a.end) || (b.time || '').localeCompare(a.time || '')), '지난 일정', 'eventPastOpen', 'past');
   const drawDay = (n, every) => {
     const items = tagFilter.work ? every.filter(x => hashtags(x.e.title).includes(tagFilter.work)) : every;
     const day = iso(plus(n));
@@ -3112,7 +3114,7 @@ function renderEvents(){
     for (const d of later) drawDay(d.n, d.items);
     box.append(emptyRow('그 뒤의 일정은 검색(Ctrl+K)이나 달력에서 봐요.'));
   }
-  undatedSection(box, data.events.filter(e => !e.start && !gone(e.id) && !held.has(e.id)));
+  foldSection(box, data.events.filter(e => !e.start && !gone(e.id) && !held.has(e.id)), '날짜 없는 일정', 'eventUndatedOpen', 'undated');
   doneSection(box, 'events');
   box.scrollTop = top;
   renderDetail();
@@ -3128,20 +3130,24 @@ function renderEvents(){
   document.title = show ? `${live ? '진행 중' : span(left)+' 후'} · ${show.e.title}` : '업무관리';
 }
 
-// 날짜 없는 일정은 따로 접어 둠. 하나도 없으면 줄도 없음
-function undatedSection(box, items){
+// 완료하지 않고 지난 일정(최근 2주)은 맨 위에 접어 둠. 기자재는 renderLateEquip 이 따로 보여 줌
+const isPast = e => { const today = iso(new Date()); return !!e.end && e.end < today && e.end >= iso(plus(-PAST_DAYS)) && !(data.equipList && e.projectId === data.equipList); };
+// 날짜 없는 일정·지난 일정은 따로 접어 둠. 하나도 없으면 줄도 없음
+function foldSection(box, items, name, key, mark){
   if (!items.length) return;
-  const open = !!keep('eventUndatedOpen', false);
-  const head = button('later', `${open ? '▾' : '▸'} 날짜 없는 일정 ${items.length}건`, () => { remember('eventUndatedOpen', !open); renderEvents(); });
-  head.dataset.undated = ''; head.setAttribute('aria-expanded', open); box.append(head);
+  const open = !!keep(key, false);
+  const head = button('later', `${open ? '▾' : '▸'} ${name} ${items.length}건`, () => { remember(key, !open); renderEvents(); });
+  head.dataset[mark] = ''; head.setAttribute('aria-expanded', open); box.append(head);
   for (const e of open ? items : []) {
     const row = el('div','ev' + (pending.has(e.id) || finished.has(e.id) ? ' done' : '')); row.dataset.id = e.id;
     row.tabIndex = 0; row.title = '누르면 수정'; row.onclick = () => openEdit(e, 'event');
     row.onkeydown = k => { if (k.key === 'Enter') openEdit(e, 'event'); };
-    const body = el('div','t'), line = el('div','evtop'), info = el('div','meta', `${e.place ? `📍 ${e.place} · ` : ''}${e.list}`);
+    const body = el('div','t'), line = el('div','evtop');
+    const day = e.start ? (e.start !== e.end ? `${label(e.start)}~${label(e.end)}` : label(e.start)) + `${e.time ? ' ' + e.time : ''} · ` : '';
+    const info = el('div','meta', `${day}${e.place ? `📍 ${e.place} · ` : ''}${e.list}${e.repeat ? ' · 반복' : ''}`);
     line.append(el('span','',e.title));
     if (editWaiting(e.id)) info.append(el('span','editing-tag','수정 대기'));
-    body.append(line, info); row.append(el('time','','–'), el('span','orbit'), body, eventCheck(e));
+    body.append(line, info); row.append(el('time','', e.end ? `${daysBetween(e.end, iso(new Date()))}일 전` : '–'), el('span','orbit'), body, eventCheck(e));
     onMenu(row, () => [['제목 복사', () => copy(e.title)], '-', ...itemMenu(e, 'event')]);
     box.append(row);
   }
@@ -3645,6 +3651,7 @@ function renderCalendar(){
 
 // ---------------------------------------------------------------- 달력 크게 보기 (월간 · 주간 시간표, 끌어서 수정·복제)
 const HOUR_PX = 48, SNAP = 15, DEF_FROM = 6, DEF_TO = 20;
+const VIEW_KEYS = {KeyM: 'month', KeyW: 'week', KeyD: 'day'};   // 달력 탭의 Alt 단축키
 let bigMode = keep('bigMode', 'week'), bigDay = iso(new Date()), bigDrag = null;
 let bigMonth = null;   // 월간에서 보고 있는 것 (calMonth 와 같은 방식)
 wheelWeeks($('bcBody'), () => bigMode === 'month' && (!bigDrag || !!bigDrag.again), n => {
@@ -3959,7 +3966,8 @@ function renderBig(){
   const step = n => { if (bigMode === 'month') { bigMonth = monthStep(bigMonth, n); bigDay = iso(bigMonth); } else bigDay = moveDays(bigDay, bigMode === 'week' ? 7 * n : n); renderBig(); };
   // 주·일에서 월로 올 때: 보던 날이 6주 안이면 6주 보기, 아니면 그 달
   const toMonth = () => { const s = monthSpan(null), d = toDate(bigDay); bigMonth = d >= s.start && d <= s.end ? null : new Date(d.getFullYear(), d.getMonth(), 1); };
-  const mode = (name, text) => { const b = button('tool' + (bigMode === name ? ' on' : ''), text, () => { if (name === 'month' && bigMode !== 'month') toMonth(); bigMode = name; remember('bigMode', name); renderBig(); }); return b; };
+  const mode = (name, text) => { const b = button('tool' + (bigMode === name ? ' on' : ''), text, () => { if (name === 'month' && bigMode !== 'month') toMonth(); bigMode = name; remember('bigMode', name); renderBig(); });
+    const key = Object.keys(VIEW_KEYS).find(k => VIEW_KEYS[k] === name).slice(3); b.dataset.view = name; b.title = `Alt+${key}`; b.setAttribute('aria-keyshortcuts', b.title); return b; };
   head.replaceChildren(mode('month', '월'), mode('week', '주'), mode('day', '일'), button('tool', '‹', () => step(-1)), el('b', '', title), button('tool', '›', () => step(1)),
     button('tool', '오늘', () => { bigDay = iso(new Date()); bigMonth = null; renderBig(); }), ...(bigMode === 'month' ? [] : [sideButton()]), el('span', 'sp'),
     el('small', '', bigMode !== 'month' ? '끌어서 시간·날짜 수정 · 위아래 끝=길이 · Alt+끌기=복제 · 빈 곳 끌기=새 일정' : '휠로 한 주씩 이동 · 끌어서 날짜 바꾸기 · 날짜 숫자를 누르면 그 주로 이동'));
@@ -4019,6 +4027,14 @@ addEventListener('keydown', ev => {
   if (add) return add.click();
   if (cols.tasks === 'off') setCol('tasks', 'normal');   // 업무 탭: 빠른 할 일 칸으로
   $('quickTitle').scrollIntoView({block: 'nearest'}); $('quickTitle').focus();
+});
+// Alt+M 월 · Alt+W 주 · Alt+D 일: 달력 탭에서만
+addEventListener('keydown', ev => {
+  const name = VIEW_KEYS[ev.code];
+  if (!name || !ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey || $('paneCal').hidden) return;
+  ev.preventDefault();
+  if (ev.repeat || bigDrag || bigMode === name || document.querySelector('dialog[open]')) return;
+  hideMenu(); $('bcHead').querySelector(`[data-view=${name}]`).click();
 });
 // Alt+S 일정 · Alt+T 할 일: 어느 탭에서든 [+ 추가]와 같은 등록 창. 달력 탭의 일간 보기에서는 보고 있는 날짜로
 const ADD_KEYS = {KeyS: 'event', KeyT: 'task'};
@@ -7079,7 +7095,7 @@ function reveal(col, selector){
 // 접어 둔 일정(8~14일째, 날짜 없음)은 펼쳐서, 일정 칸 밖의 일정은 수정 창을 열어서 보여 줌
 function showEvent(e){
   const selector = `#events [data-id="${CSS.escape(e.id)}"]`;
-  const folded = !e.start ? 'eventUndatedOpen'
+  const folded = isPast(e) ? 'eventPastOpen' : !e.start ? 'eventUndatedOpen'
     : e.start <= iso(plus(EVENT_DAYS + MORE_DAYS - 1)) && e.end >= iso(plus(EVENT_DAYS)) ? 'eventMoreOpen' : '';
   if (folded && !document.querySelector(selector)) { remember(folded, true); renderEvents(); }
   reveal('events', selector);
